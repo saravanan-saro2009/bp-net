@@ -1,16 +1,18 @@
 {% extends "base.html" %}
-{% block title %}History - BP-Net{% endblock %}
+{% block title %}History & Trends - BP-Net{% endblock %}
 {% block content %}
-<div class="card">
+<div class="card animate-in" style="--stagger:0;">
   <div class="card-header">
     <div>
       <div class="card-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-        </svg>
-        <span>Blood Pressure History Chart</span>
+        <span class="card-title-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+        </span>
+        <span>Blood Pressure History &amp; Trends</span>
       </div>
-      <div class="card-subtitle">Up to 15 most recent records</div>
+      <div class="card-subtitle">Hover over points to inspect up to 15 most recent readings</div>
     </div>
     <a class="btn btn-sm" href="{{ url_for('dashboard') }}#predict-form">+ New Check</a>
   </div>
@@ -18,11 +20,12 @@
   {% if chart_data %}
     <div class="chart-wrap">
       <canvas id="bpHistoryChart" class="chart-canvas"></canvas>
+      <div class="chart-tooltip" id="history-tooltip"></div>
     </div>
-    <div class="chart-legend">
-      <span><span class="legend-dot" style="background:#0f4c5c;"></span>Predicted Systolic</span>
-      <span><span class="legend-dot" style="background:#0d9488;"></span>Predicted Diastolic</span>
-      <span><span class="legend-dot" style="background:#dc2626;"></span>Measured Systolic (dashed)</span>
+    <div class="chart-legend" style="margin-top:0.65rem;">
+      <span><span class="legend-dot" style="background:var(--primary);"></span>Predicted Systolic</span>
+      <span><span class="legend-dot" style="background:#0284c7;"></span>Predicted Diastolic</span>
+      <span><span class="legend-dot" style="background:#ef4444;"></span>Measured Systolic (dashed)</span>
     </div>
     <script id="bp-chart-data" type="application/json">{{ chart_data|tojson }}</script>
   {% else %}
@@ -30,9 +33,9 @@
   {% endif %}
 </div>
 
-<div class="card">
+<div class="card animate-in" style="--stagger:1;">
   <div class="card-header">
-    <div class="card-title">All Saved Predictions ({{ rows|length }})</div>
+    <div class="card-title">All Saved Predictions (<span class="tabular">{{ rows|length }}</span>)</div>
   </div>
   {% if rows %}
   <div class="table-wrap">
@@ -62,16 +65,20 @@
             {% if r.is_measured %}
               {{ r.measured_systolic }} / {{ r.measured_diastolic }}
             {% else %}
-              <span style="color:#94a3b8;">&mdash;</span>
+              <span style="color:var(--muted);">&mdash;</span>
             {% endif %}
           </td>
           <td>
-            <span class="bp-badge" style="background:{{ r.bp_bg }}; color:{{ r.bp_color }}; font-size:0.78rem;">
+            <span class="bp-badge" style="background:{{ r.bp_bg }}; color:{{ r.bp_color }};">
               {{ r.bp_type }}
             </span>
           </td>
           <td>{{ r.risk_prob }}%</td>
-          <td><a class="btn btn-sm" href="{{ url_for('download_report', pred_id=r.id) }}">PDF</a></td>
+          <td>
+            <a class="btn btn-outline btn-sm" data-pdf-btn href="{{ url_for('download_report', pred_id=r.id) }}">
+              <span class="btn-label">PDF</span>
+            </a>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
