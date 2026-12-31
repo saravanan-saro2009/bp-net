@@ -4,10 +4,15 @@
 
 <div class="dashboard-grid">
   <!-- LEFT COLUMN: Patient Form -->
-  <section class="panel" id="predict-form">
+  <section class="panel anim-enter" id="predict-form">
     <div class="panel-header">
-      <h1 class="panel-title">Blood Pressure Check</h1>
-      <span class="panel-meta">Records: {{ total_count }}</span>
+      <div class="panel-title-group">
+        <span class="panel-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </span>
+        <h1 class="panel-title">Blood Pressure Check</h1>
+      </div>
+      <span class="meta-pill">Records: {{ total_count }}</span>
     </div>
 
     <div class="panel-body">
@@ -50,7 +55,7 @@
           </div>
           <div class="field">
             <label>BMI</label>
-            <div class="bmi-readout">
+            <div class="bmi-readout" title="Calculated automatically from height and weight">
               <strong id="bmi-value">--</strong>
               <span>kg/m&sup2;</span>
             </div>
@@ -108,27 +113,38 @@
 
         <div class="field">
           <label>Warning symptoms (if present)</label>
-          <div class="field-row" style="gap: 6px 12px; font-size: 13px;">
+          <div class="symptom-grid">
             {% for key, label in red_flag_symptoms.items() %}
-            <label style="display:flex; align-items:center; gap:6px; font-weight:400; margin-bottom:0; cursor:pointer;">
-              <input type="checkbox" name="symptoms" value="{{ key }}" style="width:auto; height:auto;" {% if key in form_data.symptoms %}checked{% endif %} />
+            <label class="symptom-card">
+              <input type="checkbox" name="symptoms" value="{{ key }}" {% if key in form_data.symptoms %}checked{% endif %} />
               <span>{{ label }}</span>
             </label>
             {% endfor %}
           </div>
         </div>
 
-        <button type="submit" class="btn btn-block">Calculate Result</button>
+        <button type="submit" class="btn btn-block">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          Calculate Result
+        </button>
       </form>
     </div>
   </section>
 
   <!-- RIGHT COLUMN: Lab Report Result -->
-  <section class="panel">
+  <section class="panel anim-enter anim-delay-1">
     <div class="panel-header">
-      <h2 class="panel-title">Result Report</h2>
+      <div class="panel-title-group">
+        <span class="panel-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </span>
+        <h2 class="panel-title">Result Report</h2>
+      </div>
       {% if latest %}
-        <a class="btn btn-secondary btn-sm" href="{{ url_for('download_report', pred_id=latest.id) }}">Download PDF</a>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('download_report', pred_id=latest.id) }}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download PDF
+        </a>
       {% else %}
         <span class="panel-meta">No check submitted yet</span>
       {% endif %}
@@ -153,58 +169,79 @@
 
         {% if a.is_emergency %}
         <div class="alert alert-emergency" role="alert">
-          <strong>{{ a.emergency_title }}</strong>
-          {{ a.emergency_text }}
+          <span class="alert-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </span>
+          <div>
+            <strong>{{ a.emergency_title }}</strong>
+            {{ a.emergency_text }}
+          </div>
         </div>
         {% endif %}
 
-        <!-- Primary Reading Header -->
-        <div class="report-top">
-          <div>
-            <div class="bp-reading">
-              {{ a.used_systolic }} / {{ a.used_diastolic }}<span class="bp-unit">mmHg</span>
+        <!-- Hero Reading + Spectrum BP Gauge -->
+        <div class="report-hero anim-enter anim-delay-1">
+          <div class="report-top">
+            <div>
+              <div class="bp-reading" data-sys="{{ a.used_systolic }}" data-dia="{{ a.used_diastolic }}">
+                <span class="bp-num-sys">{{ a.used_systolic }}</span> / <span class="bp-num-dia">{{ a.used_diastolic }}</span><span class="bp-unit">mmHg</span>
+              </div>
+              <div class="bp-source-line">
+                Report #{{ latest.id }} &middot; {{ latest.created_at }} &middot; {{ a.source_label }}
+              </div>
             </div>
-            <div class="bp-source-line">
-              Report #{{ latest.id }} &middot; {{ latest.created_at }} &middot; {{ a.source_label }}
+            <div class="bp-status-block">
+              <div class="status-badge badge-{{ status_cls }}">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span class="bp-type-text">{{ bp.label }}</span>
+              </div>
+              {% if not a.is_measured %}
+                <div class="bp-source-line">{{ a.risk_estimate_label }}: {{ latest.risk_prob }}%</div>
+              {% endif %}
             </div>
           </div>
-          <div class="bp-status-block">
-            <div class="bp-type-text status-{{ status_cls }}">{{ bp.label }}</div>
-            {% if not a.is_measured %}
-              <div class="bp-source-line">{{ a.risk_estimate_label }}: {{ latest.risk_prob }}%</div>
-            {% endif %}
+
+          <div class="bp-gauge-wrap" aria-label="Blood pressure range indicator">
+            <div class="bp-gauge-track">
+              <div class="bp-gauge-marker" style="left: {{ bp.gauge_pct }}%;" title="{{ bp.label }}"></div>
+            </div>
+            <div class="bp-gauge-labels">
+              <span>Low</span>
+              <span>Optimal</span>
+              <span>Normal</span>
+              <span>High Normal</span>
+              <span>Grade 1–3</span>
+            </div>
           </div>
         </div>
 
-        <!-- Lab Summary Values -->
-        <table class="bp-summary-table">
-          <thead>
-            <tr>
-              <th>Predicted BP</th>
-              <th>Measured BP</th>
-              <th>BMI</th>
-              {% if not a.is_measured %}
-                <th>{{ a.risk_estimate_label }}</th>
+        <!-- Bento Summary Grid -->
+        <div class="bento-summary anim-enter anim-delay-2">
+          <div class="bento-card">
+            <div class="bento-label">Predicted BP</div>
+            <div class="bento-value">{{ latest.pred_systolic }} / {{ latest.pred_diastolic }} mmHg</div>
+          </div>
+          <div class="bento-card">
+            <div class="bento-label">Measured BP</div>
+            <div class="bento-value">
+              {% if a.is_measured %}
+                {{ latest.measured_systolic }} / {{ latest.measured_diastolic }} mmHg
+              {% else %}
+                Not entered
               {% endif %}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>{{ latest.pred_systolic }} / {{ latest.pred_diastolic }} mmHg</td>
-              <td>
-                {% if a.is_measured %}
-                  {{ latest.measured_systolic }} / {{ latest.measured_diastolic }} mmHg
-                {% else %}
-                  Not entered
-                {% endif %}
-              </td>
-              <td>{{ latest.bmi }} kg/m&sup2;</td>
-              {% if not a.is_measured %}
-                <td>{{ latest.risk_level }}</td>
-              {% endif %}
-            </tr>
-          </tbody>
-        </table>
+            </div>
+          </div>
+          <div class="bento-card">
+            <div class="bento-label">BMI</div>
+            <div class="bento-value">{{ latest.bmi }} kg/m&sup2;</div>
+          </div>
+          {% if not a.is_measured %}
+          <div class="bento-card">
+            <div class="bento-label">{{ a.risk_estimate_label }}</div>
+            <div class="bento-value">{{ latest.risk_level }}</div>
+          </div>
+          {% endif %}
+        </div>
 
         <!-- Reference Range Table (current row highlighted) -->
         <h3 class="section-heading">Reference range</h3>
@@ -272,11 +309,15 @@
         <p class="treatment-line">{{ a.treatment_note }}</p>
       {% else %}
         <div class="empty-result">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </div>
+          <h3>Ready for your blood pressure check</h3>
           <p>Enter patient details on the left and click <strong>Calculate Result</strong> to generate a report.</p>
-          <p style="margin-top:8px;">
+          <p style="margin-top:12px;">
             {% if recent %}
               Most recent record: {{ recent[0].created_at }} &mdash; {{ recent[0].pred_systolic }} / {{ recent[0].pred_diastolic }} mmHg ({{ recent[0].bp_type }}).
-              <a href="{{ url_for('history') }}">Open History</a>
+              <a href="{{ url_for('history') }}" style="font-weight: 600;">Open History</a>
             {% else %}
               No saved records yet.
             {% endif %}

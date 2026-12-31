@@ -9,16 +9,36 @@
 <body>
   <header class="topbar">
     <div class="topbar-left">
-      <a class="brand" href="{{ url_for('index') }}">BP-Net</a>
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+        </span>
+        <span>BP-Net</span>
+      </a>
       {% if session.get('user_id') %}
-        <a class="nav-item {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}#predict-form">New Check</a>
-        <a class="nav-item {% if active_page == 'history' %}active{% endif %}" href="{{ url_for('history') }}">History</a>
+        <a class="nav-item {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}#predict-form">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          New Check
+        </a>
+        <a class="nav-item {% if active_page == 'history' %}active{% endif %}" href="{{ url_for('history') }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>
+          </svg>
+          History
+        </a>
       {% endif %}
     </div>
 
     <div class="topbar-right">
       {% if session.get('user_id') %}
-        <span class="nav-user">{{ session.get('username') }}</span>
+        <span class="nav-user">
+          <span class="nav-avatar" aria-hidden="true">{{ (session.get('username') or 'U')[0] }}</span>
+          <span>{{ session.get('username') }}</span>
+        </span>
         <a class="nav-item" href="{{ url_for('logout') }}">Logout</a>
       {% else %}
         <a class="nav-item" href="{{ url_for('login') }}">Login</a>
@@ -31,7 +51,18 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for category, message in messages %}
-          <div class="alert alert-{{ category }}">{{ message }}</div>
+          <div class="alert alert-{{ category }}" role="alert">
+            <span class="alert-icon" aria-hidden="true">
+              {% if category == 'danger' %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {% elif category == 'success' %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              {% else %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+              {% endif %}
+            </span>
+            <span>{{ message }}</span>
+          </div>
         {% endfor %}
       {% endif %}
     {% endwith %}
@@ -51,11 +82,16 @@
   <div class="modal-overlay" id="about-model-modal" role="dialog" aria-modal="true" aria-labelledby="about-model-title">
     <div class="modal-box">
       <div class="panel-header">
-        <span class="panel-title" id="about-model-title">About the model</span>
+        <div class="panel-title-group">
+          <span class="panel-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4Z"/><path d="M6 10a6 6 0 0 0 12 0"/><path d="M12 16v6"/><path d="M8 22h8"/></svg>
+          </span>
+          <span class="panel-title" id="about-model-title">About the model</span>
+        </div>
         <button type="button" class="btn btn-secondary btn-sm" id="about-model-close">Close</button>
       </div>
       <div class="panel-body">
-        <table class="bp-summary-table" style="margin-bottom:8px;">
+        <table class="bp-summary-table" style="margin-bottom:12px;">
           <tbody>
             <tr>
               <th>Systolic BP model</th>

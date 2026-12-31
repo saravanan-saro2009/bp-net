@@ -1,7 +1,10 @@
-/* BP-Net minimal offline JavaScript (no external CDN) */
+/* BP-Net offline JavaScript — Motion Primitives & UI Interactions (no external CDN) */
 
 document.addEventListener("DOMContentLoaded", function () {
-  // 1. Live BMI calculation beside weight input
+  var prefersReducedMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 1. Live BMI calculation beside weight input (2 decimals to match report)
   var heightEl = document.getElementById("height");
   var weightEl = document.getElementById("weight");
   var bmiEl = document.getElementById("bmi-value");
@@ -23,7 +26,36 @@ document.addEventListener("DOMContentLoaded", function () {
     updateBmi();
   }
 
-  // 2. "About the model" dialog toggle (keeps backend routes unchanged)
+  // 2. Magic UI style Number Ticker for the primary BP reading
+  var readingEl = document.querySelector(".bp-reading[data-sys][data-dia]");
+  if (readingEl && !prefersReducedMotion) {
+    var sysTarget = parseFloat(readingEl.getAttribute("data-sys"));
+    var diaTarget = parseFloat(readingEl.getAttribute("data-dia"));
+    var sysSpan = readingEl.querySelector(".bp-num-sys");
+    var diaSpan = readingEl.querySelector(".bp-num-dia");
+    if (sysSpan && diaSpan && isFinite(sysTarget) && isFinite(diaTarget)) {
+      var duration = 480;
+      var start = performance.now();
+      var origSys = sysSpan.textContent;
+      var origDia = diaSpan.textContent;
+
+      function tick(now) {
+        var progress = Math.min(1, (now - start) / duration);
+        var eased = 1 - Math.pow(1 - progress, 3);
+        if (progress < 1) {
+          sysSpan.textContent = (sysTarget * eased).toFixed(1);
+          diaSpan.textContent = (diaTarget * eased).toFixed(1);
+          requestAnimationFrame(tick);
+        } else {
+          sysSpan.textContent = origSys;
+          diaSpan.textContent = origDia;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+  }
+
+  // 3. "About the model" dialog toggle (with Escape key support)
   var aboutLinks = document.querySelectorAll("[data-open-about]");
   var aboutModal = document.getElementById("about-model-modal");
   var aboutClose = document.getElementById("about-model-close");
@@ -45,9 +77,14 @@ document.addEventListener("DOMContentLoaded", function () {
         aboutModal.classList.remove("open");
       }
     });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && aboutModal.classList.contains("open")) {
+        aboutModal.classList.remove("open");
+      }
+    });
   }
 
-  // 3. History table date filter (client-side)
+  // 4. History table date filter (client-side)
   var fromInput = document.getElementById("filter-from");
   var toInput = document.getElementById("filter-to");
   var clearBtn = document.getElementById("filter-clear");
@@ -82,7 +119,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 4. Simple offline line chart on History page
+  // 5. Upgraded offline line chart on History page
   var canvas = document.getElementById("bpHistoryChart");
   var dataEl = document.getElementById("bp-chart-data");
   if (canvas && dataEl) {
@@ -104,7 +141,7 @@ function drawSimpleLineChart(canvas, points) {
   var ctx = canvas.getContext("2d");
   var dpr = window.devicePixelRatio || 1;
   var cssW = canvas.parentElement.clientWidth || 640;
-  var cssH = 220;
+  var cssH = 240;
 
   canvas.width = cssW * dpr;
   canvas.height = cssH * dpr;
@@ -112,10 +149,10 @@ function drawSimpleLineChart(canvas, points) {
   canvas.style.height = cssH + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  var padL = 42;
-  var padR = 16;
-  var padT = 16;
-  var padB = 32;
+  var padL = 44;
+  var padR = 20;
+  var padT = 18;
+  var padB = 34;
   var plotW = Math.max(40, cssW - padL - padR);
   var plotH = Math.max(40, cssH - padT - padB);
 
@@ -143,9 +180,9 @@ function drawSimpleLineChart(canvas, points) {
   }
 
   // Horizontal grid lines & Y labels
-  ctx.font = "11px Segoe UI, Arial, sans-serif";
-  ctx.strokeStyle = "#e5e7eb";
-  ctx.fillStyle = "#4b5563";
+  ctx.font = "500 11px Inter, Segoe UI, system-ui, sans-serif";
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.fillStyle = "#64748b";
   ctx.lineWidth = 1;
   for (var v = minY; v <= maxY; v += 20) {
     var y = yPos(v);
@@ -154,27 +191,54 @@ function drawSimpleLineChart(canvas, points) {
     ctx.lineTo(cssW - padR, y);
     ctx.stroke();
     ctx.textAlign = "right";
-    ctx.fillText(String(v), padL - 6, y + 4);
+    ctx.fillText(String(v), padL - 8, y + 4);
   }
 
-  // Axes
-  ctx.strokeStyle = "#9ca3af";
+  // Baseline X axis
+  ctx.strokeStyle = "#cbd5e1";
   ctx.beginPath();
-  ctx.moveTo(padL, padT);
-  ctx.lineTo(padL, padT + plotH);
+  ctx.moveTo(padL, padT + plotH);
   ctx.lineTo(cssW - padR, padT + plotH);
   ctx.stroke();
 
-  // Reference line at 140 mmHg
+  // Reference threshold line at 140 mmHg
   if (140 >= minY && 140 <= maxY) {
     ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "#b91c1c";
-    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = "rgba(185, 28, 28, 0.55)";
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.moveTo(padL, yPos(140));
     ctx.lineTo(cssW - padR, yPos(140));
     ctx.stroke();
+    ctx.fillStyle = "#b91c1c";
+    ctx.textAlign = "right";
+    ctx.font = "600 10px Inter, Segoe UI, system-ui, sans-serif";
+    ctx.fillText("140 mmHg", cssW - padR, yPos(140) - 5);
+    ctx.restore();
+  }
+
+  // Soft gradient area under Predicted Systolic
+  var sysCoords = [];
+  points.forEach(function (p, i) {
+    if (typeof p.pred_sys === "number") {
+      sysCoords.push({ x: xPos(i), y: yPos(p.pred_sys) });
+    }
+  });
+  if (sysCoords.length >= 2) {
+    var grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+    grad.addColorStop(0, "rgba(15, 76, 92, 0.16)");
+    grad.addColorStop(1, "rgba(15, 76, 92, 0.0)");
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(sysCoords[0].x, padT + plotH);
+    sysCoords.forEach(function (pt) {
+      ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.lineTo(sysCoords[sysCoords.length - 1].x, padT + plotH);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
@@ -182,8 +246,10 @@ function drawSimpleLineChart(canvas, points) {
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = 2;
-    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 2.25;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    if (dashed) ctx.setLineDash([5, 4]);
 
     var started = false;
     ctx.beginPath();
@@ -201,28 +267,34 @@ function drawSimpleLineChart(canvas, points) {
     if (started) ctx.stroke();
     ctx.setLineDash([]);
 
+    // Halo dots
     points.forEach(function (p, i) {
       var val = p[key];
       if (typeof val === "number") {
         ctx.beginPath();
-        ctx.arc(xPos(i), yPos(val), 3, 0, Math.PI * 2);
+        ctx.arc(xPos(i), yPos(val), 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
         ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = color;
+        ctx.stroke();
       }
     });
     ctx.restore();
   }
 
-  plotSeries("pred_sys", "#1e4e79", false);
-  plotSeries("pred_dia", "#4b5563", false);
+  plotSeries("pred_sys", "#0f4c5c", false);
+  plotSeries("pred_dia", "#64748b", false);
   plotSeries("meas_sys", "#b91c1c", true);
 
   // X labels
-  ctx.fillStyle = "#4b5563";
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 11px Inter, Segoe UI, system-ui, sans-serif";
   ctx.textAlign = "center";
   var step = Math.max(1, Math.ceil(points.length / 6));
   points.forEach(function (p, i) {
     if (i % step === 0 || i === points.length - 1) {
-      ctx.fillText(p.label, xPos(i), cssH - 10);
+      ctx.fillText(p.label, xPos(i), cssH - 12);
     }
   });
 }

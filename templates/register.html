@@ -1,24 +1,50 @@
 {% extends "base.html" %}
 {% block title %}Register - BP-Net{% endblock %}
 {% block auth_content %}
-<div class="panel" style="max-width: 380px; margin: 36px auto;">
-  <div class="panel-header">
-    <h1 class="panel-title">Create account</h1>
-  </div>
-  <div class="panel-body">
+<div class="auth-shell">
+  <aside class="auth-aside">
+    <div>
+      <div class="brand-mark" style="background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22); box-shadow: none;" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </svg>
+      </div>
+      <h2>Build Your Personal BP Log.</h2>
+      <p>Create a local account to save every check, monitor systolic and diastolic trends over time, and download shareable PDF reports.</p>
+      <ul class="auth-feature-list">
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          Stored locally in SQLite with hashed passwords
+        </li>
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          Zero cloud tracking or external scripts
+        </li>
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          Instant category guidance &amp; safety alerts
+        </li>
+      </ul>
+    </div>
+    <span style="font-size: 12px; color: rgba(255,255,255,0.68);">BP-Net &middot; Local-first Health Dashboard</span>
+  </aside>
+
+  <div class="auth-form-side">
+    <h1>Create account</h1>
+    <p class="auth-subtitle">Start tracking your blood pressure readings securely.</p>
     <form method="POST">
       <div class="field">
         <label for="username">Username</label>
-        <input type="text" id="username" name="username" minlength="3" required />
+        <input type="text" id="username" name="username" minlength="3" autocomplete="username" placeholder="At least 3 characters" required />
       </div>
       <div class="field">
         <label for="password">Password</label>
-        <input type="password" id="password" name="password" minlength="4" required />
+        <input type="password" id="password" name="password" minlength="4" autocomplete="new-password" placeholder="At least 4 characters" required />
       </div>
       <button type="submit" class="btn btn-block">Register</button>
     </form>
-    <p class="panel-meta" style="margin-top: 12px;">
-      Have an account? <a href="{{ url_for('login') }}">Login</a>
+    <p class="panel-meta" style="margin-top: 16px; text-align: center;">
+      Have an account? <a href="{{ url_for('login') }}" style="font-weight: 600;">Login</a>
     </p>
   </div>
 </div>

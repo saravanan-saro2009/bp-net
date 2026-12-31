@@ -2,29 +2,50 @@
 {% block title %}History - BP-Net{% endblock %}
 {% block content %}
 
-<section class="panel" style="margin-bottom: 16px;">
+<section class="panel anim-enter" style="margin-bottom: 20px;">
   <div class="panel-header">
-    <h1 class="panel-title">BP Trend</h1>
-    <span class="panel-meta">Last {{ chart_data|length }} records</span>
+    <div class="panel-title-group">
+      <span class="panel-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </span>
+      <h1 class="panel-title">BP Trend</h1>
+    </div>
+    <span class="meta-pill">Last {{ chart_data|length }} records</span>
   </div>
   <div class="panel-body">
     {% if chart_data %}
       <canvas id="bpHistoryChart" class="chart-canvas"></canvas>
       <div class="chart-key">
-        <span style="color:#1e4e79;">&#9473; Predicted systolic</span>
-        <span style="color:#4b5563;">&#9473; Predicted diastolic</span>
-        <span style="color:#b91c1c;">- - Measured systolic / 140 mmHg line</span>
+        <span class="chart-legend-item" style="color:#0f4c5c;">
+          <span class="legend-swatch" style="background:#0f4c5c;"></span>
+          Predicted systolic
+        </span>
+        <span class="chart-legend-item" style="color:#64748b;">
+          <span class="legend-swatch" style="background:#64748b;"></span>
+          Predicted diastolic
+        </span>
+        <span class="chart-legend-item" style="color:#b91c1c;">
+          <span class="legend-swatch" style="background:#b91c1c;"></span>
+          Measured systolic / 140 mmHg line
+        </span>
       </div>
       <script id="bp-chart-data" type="application/json">{{ chart_data|tojson }}</script>
     {% else %}
-      <p class="panel-meta">No records yet.</p>
+      <div class="empty-result" style="padding: 24px;">
+        <p class="panel-meta">No records yet. Complete a check on the dashboard to see your trend line.</p>
+      </div>
     {% endif %}
   </div>
 </section>
 
-<section class="panel">
+<section class="panel anim-enter anim-delay-1">
   <div class="panel-header">
-    <h2 class="panel-title">History (<span id="history-count">{{ rows|length }}</span>)</h2>
+    <div class="panel-title-group">
+      <span class="panel-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </span>
+      <h2 class="panel-title">History (<span id="history-count">{{ rows|length }}</span>)</h2>
+    </div>
     <div class="filter-bar">
       <label for="filter-from">From</label>
       <input type="date" id="filter-from" />
@@ -70,7 +91,7 @@
               {{ r.bp_type }}
             </td>
             <td>{% if r.is_measured %}&mdash;{% else %}{{ r.risk_prob }}%{% endif %}</td>
-            <td><a href="{{ url_for('download_report', pred_id=r.id) }}">PDF</a></td>
+            <td><a class="btn btn-secondary btn-sm" href="{{ url_for('download_report', pred_id=r.id) }}">PDF</a></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -78,7 +99,7 @@
     </div>
     {% else %}
     <div class="empty-result">
-      No records saved yet. <a href="{{ url_for('dashboard') }}">New Check</a>
+      No records saved yet. <a href="{{ url_for('dashboard') }}" style="font-weight: 600;">New Check</a>
     </div>
     {% endif %}
   </div>
