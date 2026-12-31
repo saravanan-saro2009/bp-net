@@ -47,7 +47,7 @@
             <th>Predicted BP</th>
             <th>Measured BP</th>
             <th>BP Type</th>
-            <th>Risk</th>
+            <th>Model estimate (from patient details only)</th>
             <th>Report</th>
           </tr>
         </thead>
@@ -69,7 +69,7 @@
             <td class="{% if r.bp_type in ['Optimal', 'Normal'] %}status-green{% elif r.bp_type == 'High normal' %}status-amber{% elif r.bp_type == 'Low BP' %}status-blue{% else %}status-red{% endif %}" style="font-weight: 600;">
               {{ r.bp_type }}
             </td>
-            <td>{{ r.risk_prob }}%</td>
+            <td>{% if r.is_measured %}&mdash;{% else %}{{ r.risk_prob }}%{% endif %}</td>
             <td><a href="{{ url_for('download_report', pred_id=r.id) }}">PDF</a></td>
           </tr>
           {% endfor %}

@@ -18,7 +18,7 @@
           <div class="field">
             <label for="age_years">Age</label>
             <div class="input-unit">
-              <input type="number" step="0.1" min="18" max="100" id="age_years" name="age_years" value="50" required />
+              <input type="number" step="0.1" min="18" max="100" id="age_years" name="age_years" value="{{ form_data.age_years }}" required />
               <span>years</span>
             </div>
           </div>
@@ -26,8 +26,8 @@
           <div class="field">
             <label for="gender">Gender</label>
             <select id="gender" name="gender" required>
-              <option value="1">Female</option>
-              <option value="2">Male</option>
+              <option value="1" {% if form_data.gender == '1' %}selected{% endif %}>Female</option>
+              <option value="2" {% if form_data.gender == '2' %}selected{% endif %}>Male</option>
             </select>
           </div>
         </div>
@@ -35,7 +35,7 @@
         <div class="field">
           <label for="height">Height</label>
           <div class="input-unit">
-            <input type="number" step="0.1" min="120" max="220" id="height" name="height" value="165" required />
+            <input type="number" step="0.1" min="120" max="220" id="height" name="height" value="{{ form_data.height }}" required />
             <span>cm</span>
           </div>
         </div>
@@ -44,7 +44,7 @@
           <div class="field">
             <label for="weight">Weight</label>
             <div class="input-unit">
-              <input type="number" step="0.1" min="30" max="200" id="weight" name="weight" value="72" required />
+              <input type="number" step="0.1" min="30" max="200" id="weight" name="weight" value="{{ form_data.weight }}" required />
               <span>kg</span>
             </div>
           </div>
@@ -61,18 +61,18 @@
           <div class="field">
             <label for="cholesterol">Cholesterol</label>
             <select id="cholesterol" name="cholesterol" required>
-              <option value="1">Normal</option>
-              <option value="2">Above normal</option>
-              <option value="3">Well above normal</option>
+              <option value="1" {% if form_data.cholesterol == '1' %}selected{% endif %}>Normal</option>
+              <option value="2" {% if form_data.cholesterol == '2' %}selected{% endif %}>Above normal</option>
+              <option value="3" {% if form_data.cholesterol == '3' %}selected{% endif %}>Well above normal</option>
             </select>
           </div>
 
           <div class="field">
             <label for="gluc">Glucose</label>
             <select id="gluc" name="gluc" required>
-              <option value="1">Normal</option>
-              <option value="2">Above normal</option>
-              <option value="3">Well above normal</option>
+              <option value="1" {% if form_data.gluc == '1' %}selected{% endif %}>Normal</option>
+              <option value="2" {% if form_data.gluc == '2' %}selected{% endif %}>Above normal</option>
+              <option value="3" {% if form_data.gluc == '3' %}selected{% endif %}>Well above normal</option>
             </select>
           </div>
         </div>
@@ -80,8 +80,8 @@
         <div class="field">
           <label for="alco">Alcohol intake</label>
           <select id="alco" name="alco" required>
-            <option value="0">No</option>
-            <option value="1">Yes</option>
+            <option value="0" {% if form_data.alco == '0' %}selected{% endif %}>No</option>
+            <option value="1" {% if form_data.alco == '1' %}selected{% endif %}>Yes</option>
           </select>
         </div>
 
@@ -92,7 +92,7 @@
           <div class="field">
             <label for="measured_sys">Systolic</label>
             <div class="input-unit">
-              <input type="number" step="1" min="50" max="300" id="measured_sys" name="measured_sys" placeholder="e.g. 128" />
+              <input type="number" step="1" min="50" max="300" id="measured_sys" name="measured_sys" value="{{ form_data.measured_sys }}" placeholder="e.g. 128" />
               <span>mmHg</span>
             </div>
           </div>
@@ -100,9 +100,21 @@
           <div class="field">
             <label for="measured_dia">Diastolic</label>
             <div class="input-unit">
-              <input type="number" step="1" min="30" max="200" id="measured_dia" name="measured_dia" placeholder="e.g. 82" />
+              <input type="number" step="1" min="30" max="200" id="measured_dia" name="measured_dia" value="{{ form_data.measured_dia }}" placeholder="e.g. 82" />
               <span>mmHg</span>
             </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Warning symptoms (if present)</label>
+          <div class="field-row" style="gap: 6px 12px; font-size: 13px;">
+            {% for key, label in red_flag_symptoms.items() %}
+            <label style="display:flex; align-items:center; gap:6px; font-weight:400; margin-bottom:0; cursor:pointer;">
+              <input type="checkbox" name="symptoms" value="{{ key }}" style="width:auto; height:auto;" {% if key in form_data.symptoms %}checked{% endif %} />
+              <span>{{ label }}</span>
+            </label>
+            {% endfor %}
           </div>
         </div>
 
@@ -141,7 +153,7 @@
 
         {% if a.is_emergency %}
         <div class="alert alert-emergency" role="alert">
-          <strong>Urgent: Measured BP is 180/110 mmHg or higher</strong>
+          <strong>{{ a.emergency_title }}</strong>
           {{ a.emergency_text }}
         </div>
         {% endif %}
@@ -158,7 +170,9 @@
           </div>
           <div class="bp-status-block">
             <div class="bp-type-text status-{{ status_cls }}">{{ bp.label }}</div>
-            <div class="bp-source-line">Risk probability: {{ latest.risk_prob }}%</div>
+            {% if not a.is_measured %}
+              <div class="bp-source-line">{{ a.risk_estimate_label }}: {{ latest.risk_prob }}%</div>
+            {% endif %}
           </div>
         </div>
 
@@ -169,7 +183,9 @@
               <th>Predicted BP</th>
               <th>Measured BP</th>
               <th>BMI</th>
-              <th>Risk Label</th>
+              {% if not a.is_measured %}
+                <th>{{ a.risk_estimate_label }}</th>
+              {% endif %}
             </tr>
           </thead>
           <tbody>
@@ -183,7 +199,9 @@
                 {% endif %}
               </td>
               <td>{{ latest.bmi }} kg/m&sup2;</td>
-              <td>{{ latest.risk_level }}</td>
+              {% if not a.is_measured %}
+                <td>{{ latest.risk_level }}</td>
+              {% endif %}
             </tr>
           </tbody>
         </table>

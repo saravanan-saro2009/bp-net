@@ -11,7 +11,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var h = parseFloat(heightEl.value);
     var w = parseFloat(weightEl.value);
     if (h >= 120 && h <= 220 && w >= 30 && w <= 200) {
-      bmiEl.textContent = (w / Math.pow(h / 100, 2)).toFixed(1);
+      bmiEl.textContent = (w / Math.pow(h / 100, 2)).toFixed(2);
     } else {
       bmiEl.textContent = "--";
     }

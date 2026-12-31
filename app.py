@@ -15,6 +15,7 @@ Features:
 import io
 import os
 import json
+import math
 import sqlite3
 import textwrap
 from datetime import datetime
@@ -31,7 +32,14 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.pdfgen import canvas
 
-from bp_guidance import get_bp_assessment, TREATMENT_NOTE, DISCLAIMER_NOTE
+from bp_guidance import (
+    get_bp_assessment,
+    normalize_symptoms,
+    RED_FLAG_SYMPTOMS,
+    RISK_ESTIMATE_LABEL,
+    TREATMENT_NOTE,
+    DISCLAIMER_NOTE,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(BASE_DIR, "models")
@@ -93,6 +101,7 @@ def init_db():
             measured_systolic REAL,
             measured_diastolic REAL,
             bp_type TEXT,
+            symptoms TEXT,
             created_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users (id)
         )
@@ -108,6 +117,8 @@ def init_db():
         conn.execute("ALTER TABLE predictions ADD COLUMN measured_diastolic REAL")
     if "bp_type" not in existing_cols:
         conn.execute("ALTER TABLE predictions ADD COLUMN bp_type TEXT")
+    if "symptoms" not in existing_cols:
+        conn.execute("ALTER TABLE predictions ADD COLUMN symptoms TEXT")
 
     conn.commit()
     conn.close()
@@ -186,14 +197,31 @@ def enrich_row(row):
     m_sys = d.get("measured_systolic")
     m_dia = d.get("measured_diastolic")
     assessment = get_bp_assessment(
-        d["pred_systolic"], d["pred_diastolic"], m_sys, m_dia
+        d["pred_systolic"], d["pred_diastolic"], m_sys, m_dia,
+        symptoms=d.get("symptoms"),
     )
     d["bp_type"] = d.get("bp_type") or assessment["bp_type"]["label"]
     d["bp_color"] = assessment["bp_type"]["color"]
     d["bp_bg"] = assessment["bp_type"]["bg"]
     d["is_measured"] = assessment["is_measured"]
     d["source_label"] = assessment["source_label"]
+    d["is_emergency"] = assessment["is_emergency"]
     return d
+
+
+def default_form_data():
+    return {
+        "age_years": "50",
+        "gender": "1",
+        "height": "165",
+        "weight": "72",
+        "cholesterol": "1",
+        "gluc": "1",
+        "alco": "0",
+        "measured_sys": "",
+        "measured_dia": "",
+        "symptoms": [],
+    }
 
 
 def build_chart_data(rows):
@@ -279,43 +307,74 @@ def logout():
 @login_required
 def dashboard():
     latest_result = None
+    form_data = default_form_data()
 
     if request.method == "POST":
+        symptom_keys = normalize_symptoms(request.form.getlist("symptoms"))
+        form_data = {
+            "age_years": request.form.get("age_years", "").strip(),
+            "gender": request.form.get("gender", "1").strip(),
+            "height": request.form.get("height", "").strip(),
+            "weight": request.form.get("weight", "").strip(),
+            "cholesterol": request.form.get("cholesterol", "1").strip(),
+            "gluc": request.form.get("gluc", "1").strip(),
+            "alco": request.form.get("alco", "0").strip(),
+            "measured_sys": request.form.get("measured_sys", "").strip(),
+            "measured_dia": request.form.get("measured_dia", "").strip(),
+            "symptoms": symptom_keys,
+        }
+
         try:
-            age_years = float(request.form["age_years"])
-            gender = int(request.form["gender"])
-            height = float(request.form["height"])
-            weight = float(request.form["weight"])
-            cholesterol = int(request.form["cholesterol"])
-            gluc = int(request.form["gluc"])
-            alco = int(request.form["alco"])
+            age_years = float(form_data["age_years"])
+            gender = int(form_data["gender"])
+            height = float(form_data["height"])
+            weight = float(form_data["weight"])
+            cholesterol = int(form_data["cholesterol"])
+            gluc = int(form_data["gluc"])
+            alco = int(form_data["alco"])
 
             # Optional measured BP fields
-            raw_ms = request.form.get("measured_sys", "").strip()
-            raw_md = request.form.get("measured_dia", "").strip()
+            raw_ms = form_data["measured_sys"]
+            raw_md = form_data["measured_dia"]
             measured_sys = None
             measured_dia = None
+            validation_error = None
 
-            if (raw_ms and not raw_md) or (raw_md and not raw_ms):
-                flash("Please enter both measured systolic and diastolic BP, or leave both blank.", "danger")
-                return redirect(url_for("dashboard"))
-
-            if raw_ms and raw_md:
+            if not (math.isfinite(age_years) and math.isfinite(height) and math.isfinite(weight)):
+                validation_error = "Please enter valid finite numbers for age, height, and weight."
+            elif not (18 <= age_years <= 100 and 120 <= height <= 220 and 30 <= weight <= 200):
+                validation_error = "Please enter realistic age (18–100), height (120–220 cm), and weight (30–200 kg)."
+            elif (raw_ms and not raw_md) or (raw_md and not raw_ms):
+                validation_error = "Please enter both measured systolic and diastolic BP, or leave both blank."
+            elif raw_ms and raw_md:
                 measured_sys = float(raw_ms)
                 measured_dia = float(raw_md)
-                if not (50 <= measured_sys <= 300 and 30 <= measured_dia <= 200 and measured_sys > measured_dia):
-                    flash("Measured BP must be realistic (systolic 50–300, diastolic 30–200, systolic > diastolic).", "danger")
-                    return redirect(url_for("dashboard"))
+                if not (math.isfinite(measured_sys) and math.isfinite(measured_dia)):
+                    validation_error = "Measured BP values must be valid numbers."
+                elif measured_dia >= measured_sys:
+                    validation_error = "Measured diastolic BP must be lower than systolic BP."
+                elif not (50 <= measured_sys <= 300 and 30 <= measured_dia <= 200):
+                    validation_error = (
+                        "Measured BP values are unrealistic. Enter systolic between 50–300 mmHg "
+                        "and diastolic between 30–200 mmHg."
+                    )
+                elif (measured_sys - measured_dia) < 10:
+                    validation_error = (
+                        "Measured BP values are unrealistic (systolic must be at least 10 mmHg "
+                        "higher than diastolic)."
+                    )
 
-            if not (18 <= age_years <= 100 and 120 <= height <= 220 and 30 <= weight <= 200):
-                flash("Please enter realistic age (18–100), height (120–220 cm), and weight (30–200 kg).", "danger")
+            if validation_error:
+                flash(validation_error, "danger")
             else:
                 result = predict_bp(age_years, gender, height, weight, cholesterol, gluc, alco)
                 assessment = get_bp_assessment(
                     result["pred_systolic"], result["pred_diastolic"],
                     measured_sys, measured_dia,
+                    symptoms=symptom_keys,
                 )
                 now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                symptoms_csv = ",".join(symptom_keys)
 
                 conn = get_db()
                 cur = conn.execute("""
@@ -323,19 +382,20 @@ def dashboard():
                         user_id, age_years, gender, height, weight, bmi,
                         cholesterol, gluc, alco, pred_systolic, pred_diastolic,
                         risk_level, risk_prob, measured_systolic, measured_diastolic,
-                        bp_type, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        bp_type, symptoms, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     session["user_id"], age_years, gender, height, weight, result["bmi"],
                     cholesterol, gluc, alco, result["pred_systolic"], result["pred_diastolic"],
                     result["risk_level"], result["risk_prob"], measured_sys, measured_dia,
-                    assessment["bp_type"]["label"], now
+                    assessment["bp_type"]["label"], symptoms_csv, now
                 ))
                 conn.commit()
                 result["id"] = cur.lastrowid
                 result["created_at"] = now
                 result["measured_systolic"] = measured_sys
                 result["measured_diastolic"] = measured_dia
+                result["symptoms"] = symptom_keys
                 result["assessment"] = assessment
                 conn.close()
                 latest_result = result
@@ -364,6 +424,9 @@ def dashboard():
         total_count=total_count,
         chart_data=chart_data,
         meta=MODEL_META,
+        form_data=form_data,
+        risk_estimate_label=RISK_ESTIMATE_LABEL,
+        red_flag_symptoms=RED_FLAG_SYMPTOMS,
         active_page="dashboard",
     )
 
@@ -418,6 +481,7 @@ def download_report(pred_id):
     assessment = get_bp_assessment(
         r["pred_systolic"], r["pred_diastolic"],
         r.get("measured_systolic"), r.get("measured_diastolic"),
+        symptoms=r.get("symptoms"),
     )
     bp_type = assessment["bp_type"]
     guidance = assessment["guidance"]
@@ -448,18 +512,23 @@ def download_report(pred_id):
     pdf.setFillColor(colors.HexColor("#1f2937"))
     y -= 28
 
-    # Emergency warning box if measured >= 180/110
+    # Red emergency warning box at top of PDF (high BP >= 180/110, low BP < 70/< 40, or warning symptoms)
     if assessment["is_emergency"]:
+        wrapped_em = textwrap.wrap(assessment["emergency_text"], width=92)
+        box_h = 26 + len(wrapped_em) * 11
         pdf.setFillColor(colors.HexColor("#fee2e2"))
         pdf.setStrokeColor(colors.HexColor("#991b1b"))
-        pdf.rect(45, y - 34, width - 90, 44, fill=1, stroke=1)
+        pdf.rect(45, y - (box_h - 10), width - 90, box_h, fill=1, stroke=1)
         pdf.setFillColor(colors.HexColor("#991b1b"))
-        pdf.setFont("Helvetica-Bold", 10)
-        pdf.drawString(54, y - 2, "URGENT CARE WARNING (Measured BP 180/110 or higher)")
+        pdf.setFont("Helvetica-Bold", 10.5)
+        pdf.drawString(54, y - 4, assessment["emergency_title"])
         pdf.setFont("Helvetica", 8.8)
-        draw_wrapped_text(pdf, assessment["emergency_text"], 54, y - 16, width_chars=92, line_height=11)
+        em_y = y - 18
+        for line in wrapped_em:
+            pdf.drawString(54, em_y, line)
+            em_y -= 11
         pdf.setFillColor(colors.HexColor("#1f2937"))
-        y -= 52
+        y -= (box_h + 12)
 
     # Patient Input Summary
     pdf.setFont("Helvetica-Bold", 12)
@@ -498,8 +567,15 @@ def download_report(pred_id):
     if assessment["is_measured"]:
         pdf.drawString(55, y, f"Measured BP (Entered):     {r['measured_systolic']} / {r['measured_diastolic']} mmHg")
         y -= 17
-    pdf.drawString(55, y, f"Hypertension Risk Level:   {r['risk_level']} ({r['risk_prob']}%)")
-    y -= 20
+        if assessment["symptoms"]:
+            pdf.drawString(55, y, f"Warning symptoms:          {', '.join(assessment['symptoms'])}")
+            y -= 17
+    else:
+        pdf.drawString(
+            55, y,
+            f"{RISK_ESTIMATE_LABEL}: {r['risk_level']} ({r['risk_prob']}%)"
+        )
+        y -= 20
 
     # Coloured BP Type badge line
     pdf.setFillColor(colors.HexColor(bp_type["bg"]))

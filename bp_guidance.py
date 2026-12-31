@@ -14,11 +14,28 @@ Categories (using the higher category when systolic and diastolic differ):
 
 TREATMENT_NOTE = "A doctor decides treatment."
 DISCLAIMER_NOTE = "Educational project, not medical advice."
+RISK_ESTIMATE_LABEL = "Model estimate (from patient details only)"
+
+RED_FLAG_SYMPTOMS = {
+    "fainting": "Fainting",
+    "confusion": "Confusion",
+    "chest_pain": "Chest pain",
+    "cold_clammy_skin": "Cold, clammy skin",
+}
+
+HIGH_BP_EMERGENCY_TITLE = "Urgent: Measured BP is 180/110 mmHg or higher"
+LOW_BP_EMERGENCY_TITLE = "Get emergency care now, call 108"
 
 EMERGENCY_TEXT = (
     "Recheck your blood pressure after 5 minutes of quiet rest and get medical "
     "care today. If you have chest pain, breathlessness, weakness, or vision "
     "problems, go to emergency immediately (call 108)."
+)
+
+LOW_BP_EMERGENCY_TEXT = (
+    "Get emergency care now, call 108. Very low blood pressure (below 70 systolic "
+    "or below 40 diastolic) or symptoms such as fainting, confusion, chest pain, "
+    "or cold, clammy skin can be life-threatening."
 )
 
 
@@ -109,8 +126,8 @@ GUIDANCE_BY_KEY = {
         "weight": "Maintain a healthy body weight suited to your height and age.",
         "sleep": "Aim for 7–8 hours of regular sleep each night.",
         "alcohol": "Avoid or limit alcohol, as it can worsen dizziness and dehydration.",
-        "recheck": "Recheck after resting 5 minutes, especially if you feel dizzy or lightheaded.",
-        "doctor": "See a doctor if low readings keep happening or come with fainting, dizziness, or fatigue. A doctor decides treatment.",
+        "recheck": "Recheck your blood pressure after resting 5 minutes, especially if you feel dizzy or lightheaded.",
+        "doctor": "See a doctor to check the cause of low readings, especially if they keep happening or come with fainting, dizziness, or fatigue. A doctor decides treatment.",
     },
     "optimal": {
         "diet": "Keep eating plenty of fruits, vegetables, pulses, whole grains, and low-fat dairy.",
@@ -175,11 +192,29 @@ GUIDANCE_BY_KEY = {
 }
 
 
-def get_bp_assessment(pred_sys, pred_dia, measured_sys=None, measured_dia=None):
+def normalize_symptoms(symptoms):
+    """Return canonical list of valid red-flag symptom keys."""
+    if not symptoms:
+        return []
+    if isinstance(symptoms, str):
+        raw_items = [item.strip().lower() for item in symptoms.split(",")]
+    else:
+        raw_items = [str(item).strip().lower() for item in symptoms]
+    seen = []
+    for item in raw_items:
+        if item in RED_FLAG_SYMPTOMS and item not in seen:
+            seen.append(item)
+    return seen
+
+
+def get_bp_assessment(pred_sys, pred_dia, measured_sys=None, measured_dia=None, symptoms=None):
     """
     Determine which BP reading is used for the type & guidance.
     - If measured BP is provided, use measured BP.
     - Otherwise, use predicted BP and label as 'Estimated type, confirm with a BP monitor'.
+    - Triggers emergency alert for measured BP >= 180/110, measured BP < 70 systolic or
+      < 40 diastolic, or reported red-flag symptoms (fainting, confusion, chest pain,
+      cold clammy skin).
     """
     has_measured = measured_sys is not None and measured_dia is not None
     if has_measured:
@@ -196,8 +231,27 @@ def get_bp_assessment(pred_sys, pred_dia, measured_sys=None, measured_dia=None):
     bp_type = classify_bp(ref_sys, ref_dia)
     guidance = GUIDANCE_BY_KEY[bp_type["key"]]
 
-    # Emergency banner specifically for measured BP >= 180/110
-    is_emergency = has_measured and (ref_sys >= 180 or ref_dia >= 110)
+    symptom_keys = normalize_symptoms(symptoms)
+    symptom_labels = [RED_FLAG_SYMPTOMS[k] for k in symptom_keys]
+
+    is_low_bp = has_measured and (ref_sys < 90 or ref_dia < 60)
+    is_high_emergency = has_measured and (ref_sys >= 180 or ref_dia >= 110)
+    is_low_emergency = (has_measured and (ref_sys < 70 or ref_dia < 40)) or bool(symptom_keys)
+    is_emergency = is_high_emergency or is_low_emergency
+
+    if is_low_emergency:
+        emergency_title = LOW_BP_EMERGENCY_TITLE
+        emergency_text = LOW_BP_EMERGENCY_TEXT
+        if symptom_labels:
+            emergency_text += f" Reported symptoms: {', '.join(symptom_labels)}."
+        if is_high_emergency:
+            emergency_text += f" {EMERGENCY_TEXT}"
+    elif is_high_emergency:
+        emergency_title = HIGH_BP_EMERGENCY_TITLE
+        emergency_text = EMERGENCY_TEXT
+    else:
+        emergency_title = None
+        emergency_text = None
 
     return {
         "used_systolic": round(ref_sys, 1),
@@ -205,8 +259,15 @@ def get_bp_assessment(pred_sys, pred_dia, measured_sys=None, measured_dia=None):
         "source_label": source_label,
         "is_estimated": is_estimated,
         "is_measured": has_measured,
+        "is_low_bp": is_low_bp,
+        "is_high_emergency": is_high_emergency,
+        "is_low_emergency": is_low_emergency,
         "is_emergency": is_emergency,
-        "emergency_text": EMERGENCY_TEXT if is_emergency else None,
+        "emergency_title": emergency_title,
+        "emergency_text": emergency_text,
+        "symptoms": symptom_labels,
+        "symptom_keys": symptom_keys,
+        "risk_estimate_label": RISK_ESTIMATE_LABEL,
         "bp_type": bp_type,
         "guidance": guidance,
         "treatment_note": TREATMENT_NOTE,
