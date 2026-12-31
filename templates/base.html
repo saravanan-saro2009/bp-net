@@ -15,7 +15,7 @@
             <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
           </svg>
         </span>
-        <span>BP-Net</span>
+        <span class="brand-copy"><span class="brand-name">BP-Net</span><span class="brand-project-title">A Machine Learning Framework for Accurate Blood Pressure Prediction</span></span>
       </a>
       {% if session.get('user_id') %}
         <a class="nav-item {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}#predict-form">
