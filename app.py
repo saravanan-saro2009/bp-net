@@ -1,17 +1,22 @@
 """
-Phase 7: BP-Net Flask Web Application
+BP-Net Flask Web Application (Upgraded UI + BP Type & Guidance)
 Features:
 - User Register / Login with hashed passwords (werkzeug)
-- Patient input form -> predicts Systolic BP, Diastolic BP, and Hypertension Risk
-- History saved in SQLite database (bp_net.db)
-- PDF report download using ReportLab
-- Educational disclaimer on every page
+- Patient input form with optional Measured BP fields
+- Predicts Systolic BP, Diastolic BP, and Hypertension Risk (existing models unchanged)
+- BP Type classification (Optimal, Normal, High normal, Grade 1/2/3, Low BP)
+- Lifestyle guidance section on dashboard and inside the PDF report
+- Emergency 108 alert when measured BP is 180/110 or higher
+- History saved in SQLite database (bp_net.db) with safe column migration
+- Offline-only UI (zero external CDNs)
+- Runs on 127.0.0.1 with debug=False
 """
 
 import io
 import os
 import json
 import sqlite3
+import textwrap
 from datetime import datetime
 from functools import wraps
 
@@ -23,7 +28,10 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
 from reportlab.pdfgen import canvas
+
+from bp_guidance import get_bp_assessment, TREATMENT_NOTE, DISCLAIMER_NOTE
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(BASE_DIR, "models")
@@ -34,6 +42,7 @@ app.secret_key = os.environ.get("BP_NET_SECRET_KEY", "bp-net-diploma-dev-secret-
 
 # ------------------------------------------------------------------
 # Load trained ML models & metadata once when the app starts
+# (Models are NOT retrained or modified.)
 # ------------------------------------------------------------------
 scaler = joblib.load(os.path.join(MODEL_DIR, "scaler_selected.joblib"))
 best_sys_pkg = joblib.load(os.path.join(MODEL_DIR, "best_reg_systolic.joblib"))
@@ -47,7 +56,7 @@ FEATURE_COLS = MODEL_META["selected_features"]
 
 
 # ------------------------------------------------------------------
-# SQLite Database helpers
+# SQLite Database helpers (with safe migration for existing bp_net.db)
 # ------------------------------------------------------------------
 def get_db():
     conn = sqlite3.connect(DB_PATH)
@@ -81,10 +90,25 @@ def init_db():
             pred_diastolic REAL NOT NULL,
             risk_level TEXT NOT NULL,
             risk_prob REAL NOT NULL,
+            measured_systolic REAL,
+            measured_diastolic REAL,
+            bp_type TEXT,
             created_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users (id)
         )
     """)
+
+    # Safely add new columns if upgrading an older bp_net.db
+    existing_cols = {
+        row["name"] for row in conn.execute("PRAGMA table_info(predictions)").fetchall()
+    }
+    if "measured_systolic" not in existing_cols:
+        conn.execute("ALTER TABLE predictions ADD COLUMN measured_systolic REAL")
+    if "measured_diastolic" not in existing_cols:
+        conn.execute("ALTER TABLE predictions ADD COLUMN measured_diastolic REAL")
+    if "bp_type" not in existing_cols:
+        conn.execute("ALTER TABLE predictions ADD COLUMN bp_type TEXT")
+
     conn.commit()
     conn.close()
 
@@ -106,7 +130,7 @@ def login_required(view):
 
 
 def predict_bp(age_years, gender, height, weight, cholesterol, gluc, alco):
-    """Run all three best ML models on a single patient's inputs."""
+    """Run all three existing best ML models on a single patient's inputs."""
     bmi = round(weight / ((height / 100.0) ** 2), 2)
 
     row = pd.DataFrame([{
@@ -134,9 +158,12 @@ def predict_bp(age_years, gender, height, weight, cholesterol, gluc, alco):
     X_clf = row_scaled if best_clf_pkg["scaled"] else row
     clf = best_clf_pkg["model"]
     pred_cls = int(clf.predict(X_clf)[0])
-    risk_prob = float(clf.predict_proba(X_clf)[0][1]) * 100.0 if hasattr(clf, "predict_proba") else (100.0 if pred_cls == 1 else 0.0)
+    risk_prob = (
+        float(clf.predict_proba(X_clf)[0][1]) * 100.0
+        if hasattr(clf, "predict_proba")
+        else (100.0 if pred_cls == 1 else 0.0)
+    )
 
-    # Simple risk label
     if pred_sys >= 140 or pred_dia >= 90 or risk_prob >= 60:
         risk_level = "High Risk (Hypertension)"
     elif pred_sys >= 130 or pred_dia >= 85 or risk_prob >= 40:
@@ -151,6 +178,37 @@ def predict_bp(age_years, gender, height, weight, cholesterol, gluc, alco):
         "risk_level": risk_level,
         "risk_prob": round(risk_prob, 1),
     }
+
+
+def enrich_row(row):
+    """Convert SQLite row to dict and attach BP type info (for older rows too)."""
+    d = dict(row)
+    m_sys = d.get("measured_systolic")
+    m_dia = d.get("measured_diastolic")
+    assessment = get_bp_assessment(
+        d["pred_systolic"], d["pred_diastolic"], m_sys, m_dia
+    )
+    d["bp_type"] = d.get("bp_type") or assessment["bp_type"]["label"]
+    d["bp_color"] = assessment["bp_type"]["color"]
+    d["bp_bg"] = assessment["bp_type"]["bg"]
+    d["is_measured"] = assessment["is_measured"]
+    d["source_label"] = assessment["source_label"]
+    return d
+
+
+def build_chart_data(rows):
+    """Return oldest-to-newest list of up to 15 records for the offline chart."""
+    recent_rev = list(reversed(rows[:15]))
+    return [
+        {
+            "label": r["created_at"][5:16],  # MM-DD HH:MM
+            "pred_sys": r["pred_systolic"],
+            "pred_dia": r["pred_diastolic"],
+            "meas_sys": r.get("measured_systolic"),
+            "meas_dia": r.get("measured_diastolic"),
+        }
+        for r in recent_rev
+    ]
 
 
 # ------------------------------------------------------------------
@@ -232,10 +290,31 @@ def dashboard():
             gluc = int(request.form["gluc"])
             alco = int(request.form["alco"])
 
+            # Optional measured BP fields
+            raw_ms = request.form.get("measured_sys", "").strip()
+            raw_md = request.form.get("measured_dia", "").strip()
+            measured_sys = None
+            measured_dia = None
+
+            if (raw_ms and not raw_md) or (raw_md and not raw_ms):
+                flash("Please enter both measured systolic and diastolic BP, or leave both blank.", "danger")
+                return redirect(url_for("dashboard"))
+
+            if raw_ms and raw_md:
+                measured_sys = float(raw_ms)
+                measured_dia = float(raw_md)
+                if not (50 <= measured_sys <= 300 and 30 <= measured_dia <= 200 and measured_sys > measured_dia):
+                    flash("Measured BP must be realistic (systolic 50–300, diastolic 30–200, systolic > diastolic).", "danger")
+                    return redirect(url_for("dashboard"))
+
             if not (18 <= age_years <= 100 and 120 <= height <= 220 and 30 <= weight <= 200):
-                flash("Please enter realistic age (18-100), height (120-220 cm), and weight (30-200 kg).", "danger")
+                flash("Please enter realistic age (18–100), height (120–220 cm), and weight (30–200 kg).", "danger")
             else:
                 result = predict_bp(age_years, gender, height, weight, cholesterol, gluc, alco)
+                assessment = get_bp_assessment(
+                    result["pred_systolic"], result["pred_diastolic"],
+                    measured_sys, measured_dia,
+                )
                 now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
                 conn = get_db()
@@ -243,33 +322,49 @@ def dashboard():
                     INSERT INTO predictions (
                         user_id, age_years, gender, height, weight, bmi,
                         cholesterol, gluc, alco, pred_systolic, pred_diastolic,
-                        risk_level, risk_prob, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        risk_level, risk_prob, measured_systolic, measured_diastolic,
+                        bp_type, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     session["user_id"], age_years, gender, height, weight, result["bmi"],
                     cholesterol, gluc, alco, result["pred_systolic"], result["pred_diastolic"],
-                    result["risk_level"], result["risk_prob"], now
+                    result["risk_level"], result["risk_prob"], measured_sys, measured_dia,
+                    assessment["bp_type"]["label"], now
                 ))
                 conn.commit()
                 result["id"] = cur.lastrowid
                 result["created_at"] = now
+                result["measured_systolic"] = measured_sys
+                result["measured_diastolic"] = measured_dia
+                result["assessment"] = assessment
                 conn.close()
                 latest_result = result
         except (ValueError, KeyError):
-            flash("Please fill in all fields with valid numbers.", "danger")
+            flash("Please fill in all required fields with valid numbers.", "danger")
 
     conn = get_db()
-    recent = conn.execute(
-        "SELECT * FROM predictions WHERE user_id = ? ORDER BY id DESC LIMIT 5",
+    raw_rows = conn.execute(
+        "SELECT * FROM predictions WHERE user_id = ? ORDER BY id DESC LIMIT 15",
         (session["user_id"],),
     ).fetchall()
+    total_count = conn.execute(
+        "SELECT COUNT(*) FROM predictions WHERE user_id = ?",
+        (session["user_id"],),
+    ).fetchone()[0]
     conn.close()
+
+    enriched = [enrich_row(r) for r in raw_rows]
+    recent = enriched[:5]
+    chart_data = build_chart_data(enriched)
 
     return render_template(
         "dashboard.html",
         latest=latest_result,
         recent=recent,
+        total_count=total_count,
+        chart_data=chart_data,
         meta=MODEL_META,
+        active_page="dashboard",
     )
 
 
@@ -277,12 +372,32 @@ def dashboard():
 @login_required
 def history():
     conn = get_db()
-    rows = conn.execute(
+    raw_rows = conn.execute(
         "SELECT * FROM predictions WHERE user_id = ? ORDER BY id DESC",
         (session["user_id"],),
     ).fetchall()
     conn.close()
-    return render_template("history.html", rows=rows)
+
+    rows = [enrich_row(r) for r in raw_rows]
+    chart_data = build_chart_data(rows)
+    return render_template(
+        "history.html",
+        rows=rows,
+        chart_data=chart_data,
+        active_page="history",
+    )
+
+
+def draw_wrapped_text(pdf, text, x, y, width_chars=82, line_height=13, min_y=60):
+    """Draw wrapped text and return updated y coordinate, adding a page if needed."""
+    for line in textwrap.wrap(text, width=width_chars):
+        if y < min_y:
+            pdf.showPage()
+            pdf.setFont("Helvetica", 9.5)
+            y = A4[1] - 55
+        pdf.drawString(x, y, line)
+        y -= line_height
+    return y
 
 
 @app.route("/report/<int:pred_id>")
@@ -299,73 +414,150 @@ def download_report(pred_id):
         flash("Report not found.", "danger")
         return redirect(url_for("history"))
 
+    r = dict(row)
+    assessment = get_bp_assessment(
+        r["pred_systolic"], r["pred_diastolic"],
+        r.get("measured_systolic"), r.get("measured_diastolic"),
+    )
+    bp_type = assessment["bp_type"]
+    guidance = assessment["guidance"]
+
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
     width, height = A4
 
-    # Header
+    # Header bar
+    pdf.setFillColor(colors.HexColor("#0f4c5c"))
+    pdf.rect(0, height - 82, width, 82, fill=1, stroke=0)
+    pdf.setFillColor(colors.white)
     pdf.setFont("Helvetica-Bold", 18)
-    pdf.drawString(50, height - 60, "BP-Net: Blood Pressure Prediction Report")
+    pdf.drawString(45, height - 42, "BP-Net: Blood Pressure Report")
+    pdf.setFont("Helvetica", 9.5)
+    pdf.drawString(
+        45, height - 62,
+        f"Report #{r['id']}   |   Date: {r['created_at']}   |   User: {session['username']}"
+    )
+
+    # Disclaimer strip
+    y = height - 104
+    pdf.setFillColor(colors.HexColor("#fef3c7"))
+    pdf.rect(45, y - 6, width - 90, 22, fill=1, stroke=0)
+    pdf.setFillColor(colors.HexColor("#92400e"))
+    pdf.setFont("Helvetica-Bold", 9.5)
+    pdf.drawString(54, y + 1, f"{DISCLAIMER_NOTE}  {TREATMENT_NOTE}")
+    pdf.setFillColor(colors.HexColor("#1f2937"))
+    y -= 28
+
+    # Emergency warning box if measured >= 180/110
+    if assessment["is_emergency"]:
+        pdf.setFillColor(colors.HexColor("#fee2e2"))
+        pdf.setStrokeColor(colors.HexColor("#991b1b"))
+        pdf.rect(45, y - 34, width - 90, 44, fill=1, stroke=1)
+        pdf.setFillColor(colors.HexColor("#991b1b"))
+        pdf.setFont("Helvetica-Bold", 10)
+        pdf.drawString(54, y - 2, "URGENT CARE WARNING (Measured BP 180/110 or higher)")
+        pdf.setFont("Helvetica", 8.8)
+        draw_wrapped_text(pdf, assessment["emergency_text"], 54, y - 16, width_chars=92, line_height=11)
+        pdf.setFillColor(colors.HexColor("#1f2937"))
+        y -= 52
+
+    # Patient Input Summary
+    pdf.setFont("Helvetica-Bold", 12)
+    pdf.drawString(45, y, "1. Patient Input Summary")
+    pdf.line(45, y - 4, width - 45, y - 4)
+    y -= 20
     pdf.setFont("Helvetica", 10)
-    pdf.drawString(50, height - 80, f"Report ID: #{row['id']}   |   Date: {row['created_at']}   |   User: {session['username']}")
-    pdf.line(50, height - 90, width - 50, height - 90)
-
-    # Disclaimer
-    pdf.setFont("Helvetica-Bold", 11)
-    pdf.setFillColorRGB(0.75, 0.1, 0.1)
-    pdf.drawString(50, height - 115, "Educational project, not medical advice.")
-    pdf.setFillColorRGB(0, 0, 0)
-
-    # Patient inputs
-    y = height - 155
-    pdf.setFont("Helvetica-Bold", 13)
-    pdf.drawString(50, y, "Patient Input Summary")
-    y -= 22
-    pdf.setFont("Helvetica", 11)
-    gender_label = "Male" if row["gender"] == 2 else "Female"
-    chol_map = {1: "Normal", 2: "Above Normal", 3: "Well Above Normal"}
-    inputs = [
-        f"Age: {row['age_years']} years",
+    gender_label = "Male" if r["gender"] == 2 else "Female"
+    level_map = {1: "Normal", 2: "Above Normal", 3: "Well Above Normal"}
+    col1 = [
+        f"Age: {r['age_years']} years",
         f"Gender: {gender_label}",
-        f"Height: {row['height']} cm",
-        f"Weight: {row['weight']} kg",
-        f"BMI: {row['bmi']}",
-        f"Cholesterol: {chol_map.get(row['cholesterol'], row['cholesterol'])}",
-        f"Glucose: {chol_map.get(row['gluc'], row['gluc'])}",
-        f"Alcohol Intake: {'Yes' if row['alco'] == 1 else 'No'}",
+        f"Height: {r['height']} cm",
+        f"Weight: {r['weight']} kg",
     ]
-    for line in inputs:
-        pdf.drawString(65, y, line)
-        y -= 18
+    col2 = [
+        f"BMI: {r['bmi']}",
+        f"Cholesterol: {level_map.get(r['cholesterol'], r['cholesterol'])}",
+        f"Glucose: {level_map.get(r['gluc'], r['gluc'])}",
+        f"Alcohol Intake: {'Yes' if r['alco'] == 1 else 'No'}",
+    ]
+    for c1, c2 in zip(col1, col2):
+        pdf.drawString(55, y, c1)
+        pdf.drawString(290, y, c2)
+        y -= 16
 
-    # Prediction results
-    y -= 15
-    pdf.setFont("Helvetica-Bold", 13)
-    pdf.drawString(50, y, "Prediction Results")
+    # Prediction & BP Type
+    y -= 10
+    pdf.setFont("Helvetica-Bold", 12)
+    pdf.drawString(45, y, "2. Blood Pressure Results & Type")
+    pdf.line(45, y - 4, width - 45, y - 4)
     y -= 22
-    pdf.setFont("Helvetica", 12)
-    pdf.drawString(65, y, f"Predicted Systolic BP (ap_hi):  {row['pred_systolic']} mmHg")
+    pdf.setFont("Helvetica", 10.5)
+    pdf.drawString(55, y, f"Predicted BP (ML Model):   {r['pred_systolic']} / {r['pred_diastolic']} mmHg")
+    y -= 17
+    if assessment["is_measured"]:
+        pdf.drawString(55, y, f"Measured BP (Entered):     {r['measured_systolic']} / {r['measured_diastolic']} mmHg")
+        y -= 17
+    pdf.drawString(55, y, f"Hypertension Risk Level:   {r['risk_level']} ({r['risk_prob']}%)")
     y -= 20
-    pdf.drawString(65, y, f"Predicted Diastolic BP (ap_lo): {row['pred_diastolic']} mmHg")
+
+    # Coloured BP Type badge line
+    pdf.setFillColor(colors.HexColor(bp_type["bg"]))
+    pdf.rect(55, y - 8, width - 110, 26, fill=1, stroke=0)
+    pdf.setFillColor(colors.HexColor(bp_type["color"]))
+    pdf.setFont("Helvetica-Bold", 11)
+    pdf.drawString(65, y + 1, f"BP Type: {bp_type['label']}   ({assessment['source_label']})")
+    pdf.setFillColor(colors.HexColor("#1f2937"))
+    y -= 26
+
+    # Guidance Section
+    y -= 6
+    pdf.setFont("Helvetica-Bold", 12)
+    pdf.drawString(45, y, f"3. Lifestyle & Follow-Up Guidance ({bp_type['label']})")
+    pdf.line(45, y - 4, width - 45, y - 4)
     y -= 20
-    pdf.drawString(65, y, f"Hypertension Risk Level:        {row['risk_level']}")
-    y -= 20
-    pdf.drawString(65, y, f"Model Risk Probability:         {row['risk_prob']}%")
+
+    guidance_items = [
+        ("Diet", guidance["diet"]),
+        ("Salt", guidance["salt"]),
+        ("Exercise", guidance["exercise"]),
+        ("Weight", guidance["weight"]),
+        ("Sleep", guidance["sleep"]),
+        ("Alcohol", guidance["alcohol"]),
+        ("When to recheck", guidance["recheck"]),
+        ("When to see a doctor", guidance["doctor"]),
+    ]
+
+    for title, text in guidance_items:
+        if y < 85:
+            pdf.showPage()
+            y = height - 55
+        pdf.setFont("Helvetica-Bold", 9.8)
+        pdf.drawString(55, y, f"{title}:")
+        pdf.setFont("Helvetica", 9.5)
+        y = draw_wrapped_text(pdf, text, 175, y, width_chars=66, line_height=12.5)
+        y -= 6
 
     # Models used
-    y -= 35
-    pdf.setFont("Helvetica-Bold", 11)
-    pdf.drawString(50, y, "Models Used")
-    y -= 18
-    pdf.setFont("Helvetica", 10)
-    pdf.drawString(65, y, f"Systolic Model:  {MODEL_META['best_systolic_model']}")
+    y -= 10
+    if y < 95:
+        pdf.showPage()
+        y = height - 55
+    pdf.setFont("Helvetica-Bold", 10.5)
+    pdf.drawString(45, y, "Models Used")
     y -= 15
-    pdf.drawString(65, y, f"Diastolic Model: {MODEL_META['best_diastolic_model']}")
-    y -= 15
-    pdf.drawString(65, y, f"Classifier:      {MODEL_META['best_classifier_model']}")
+    pdf.setFont("Helvetica", 9)
+    pdf.drawString(
+        55, y,
+        f"Systolic: {MODEL_META['best_systolic_model']}   |   "
+        f"Diastolic: {MODEL_META['best_diastolic_model']}   |   "
+        f"Classifier: {MODEL_META['best_classifier_model']}"
+    )
 
-    pdf.setFont("Helvetica-Oblique", 9)
-    pdf.drawString(50, 45, "Generated by BP-Net Diploma Project. Educational project, not medical advice.")
+    # Footer
+    pdf.setFont("Helvetica-Oblique", 8.5)
+    pdf.setFillColor(colors.HexColor("#4b5563"))
+    pdf.drawString(45, 36, f"Generated by BP-Net Diploma Project. {DISCLAIMER_NOTE} {TREATMENT_NOTE}")
     pdf.showPage()
     pdf.save()
     buffer.seek(0)
@@ -373,10 +565,10 @@ def download_report(pred_id):
     return send_file(
         buffer,
         as_attachment=True,
-        download_name=f"bp_net_report_{row['id']}.pdf",
+        download_name=f"bp_net_report_{r['id']}.pdf",
         mimetype="application/pdf",
     )
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(host="127.0.0.1", port=5000, debug=False)
