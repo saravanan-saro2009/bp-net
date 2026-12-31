@@ -431,6 +431,12 @@ def dashboard():
     )
 
 
+@app.route("/guide")
+@login_required
+def user_guide():
+    return render_template("guide.html", active_page="guide", meta=MODEL_META)
+
+
 @app.route("/history")
 @login_required
 def history():

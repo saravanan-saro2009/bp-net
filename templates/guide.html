@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}User Guide - BP-Net{% endblock %}
+{% block content %}
+<section class="guide-hero anim-enter">
+  <span class="eyebrow"><span class="eyebrow-dot"></span> BP-NET HELP CENTRE</span>
+  <h1>A clearer way to use your dashboard.</h1>
+  <p>Follow this short guide to enter information, understand the report and find your saved checks.</p>
+</section>
+
+<div class="guide-layout">
+  <aside class="guide-index panel">
+    <div class="panel-body">
+      <span class="how-to-kicker">ON THIS PAGE</span>
+      <a href="#start">Getting started</a>
+      <a href="#check">Complete a check</a>
+      <a href="#results">Understand results</a>
+      <a href="#history">History and PDF</a>
+      <a href="#safety">Safety and privacy</a>
+    </div>
+  </aside>
+  <div class="guide-content">
+    <section class="panel guide-section" id="start">
+      <div class="panel-body">
+        <span class="guide-number">01</span><h2>Getting started</h2>
+        <p>Register an account, sign in, then choose <strong>New Check</strong> from the navigation bar. The dashboard contains the patient form and your latest report.</p>
+        <div class="guide-callout"><strong>Tip</strong>Use a private account and keep your password confidential.</div>
+      </div>
+    </section>
+    <section class="panel guide-section" id="check">
+      <div class="panel-body">
+        <span class="guide-number">02</span><h2>Complete a check</h2>
+        <ol>
+          <li>Enter age and select the requested gender option.</li>
+          <li>Enter height and weight. BMI updates automatically as a supporting calculation.</li>
+          <li>Select the cholesterol, glucose and alcohol-intake options that match the information you have.</li>
+          <li>Measured BP is optional. To use a monitor reading, enter both systolic and diastolic values.</li>
+          <li>Select warning symptoms only when they are present, then choose <strong>Calculate Result</strong>.</li>
+        </ol>
+        <div class="guide-callout"><strong>Measured or estimated?</strong>Use an actual monitor reading when available. A model estimate based on form details is not a measured blood pressure.</div>
+      </div>
+    </section>
+    <section class="panel guide-section" id="results">
+      <div class="panel-body">
+        <span class="guide-number">03</span><h2>Understand your report</h2>
+        <p>The report displays the reading used for its category, the source of that reading, a reference-range table and general educational guidance. It may also show estimated values from the machine-learning models.</p>
+        <p>The model estimate is not a diagnosis, and the category labels reflect the rules implemented in this student project. A clinician should interpret actual readings and health concerns.</p>
+      </div>
+    </section>
+    <section class="panel guide-section" id="history">
+      <div class="panel-body">
+        <span class="guide-number">04</span><h2>History and PDF reports</h2>
+        <ol>
+          <li>Choose <strong>History</strong> to see saved checks and the trend chart.</li>
+          <li>Set From and To dates to filter the table.</li>
+          <li>Choose Clear to remove the date filter.</li>
+          <li>Select PDF beside a saved check to download its report.</li>
+        </ol>
+      </div>
+    </section>
+    <section class="panel guide-section" id="safety">
+      <div class="panel-body">
+        <span class="guide-number">05</span><h2>Safety and privacy</h2>
+        <p><strong>BP-Net is an educational project, not a medical device.</strong> Do not use it to diagnose a condition, make treatment decisions, change medication or delay care. Seek qualified medical advice about real readings or health concerns. For severe symptoms or an emergency, contact local emergency medical services.</p>
+        <p>Use synthetic or de-identified details for demonstrations. PDF reports and saved information can be sensitive; keep them private. Do not deploy the development version for real patient data without appropriate security, privacy and clinical review.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

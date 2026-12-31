@@ -2,6 +2,25 @@
 {% block title %}Dashboard - BP-Net{% endblock %}
 {% block content %}
 
+<section class="dashboard-intro anim-enter">
+  <div class="dashboard-intro-copy">
+    <span class="eyebrow"><span class="eyebrow-dot"></span> PERSONAL HEALTH OVERVIEW</span>
+    <h1>Understand your blood pressure, <em>one step at a time.</em></h1>
+    <p>Enter the details below to generate an educational estimate and a clear report. Your information stays within your BP-Net account.</p>
+  </div>
+  <div class="intro-side-note">
+    <span class="intro-note-icon" aria-hidden="true">ⓘ</span>
+    <span><strong>Before you begin</strong>Have a recent reading from a validated BP monitor? You can add it in the optional section below.</span>
+  </div>
+</section>
+
+<section class="how-to-strip" aria-label="How to use BP-Net">
+  <div class="how-to-title"><span class="how-to-kicker">QUICK GUIDE</span><strong>How it works</strong></div>
+  <div class="how-to-step"><span class="step-number">01</span><span><strong>Enter details</strong><small>Complete the patient fields</small></span></div>
+  <div class="how-to-step"><span class="step-number">02</span><span><strong>Add a reading</strong><small>Optional monitor measurements</small></span></div>
+  <div class="how-to-step"><span class="step-number">03</span><span><strong>Review your report</strong><small>Read guidance and save a PDF</small></span></div>
+</section>
+
 <div class="dashboard-grid">
   <!-- LEFT COLUMN: Patient Form -->
   <section class="panel anim-enter" id="predict-form">
@@ -17,6 +36,10 @@
 
     <div class="panel-body">
       <form method="POST">
+        <div class="form-intro">
+          <span class="form-step">STEP 1 OF 2</span>
+          <p>Start with the basic details. Fields marked with an asterisk are required.</p>
+        </div>
         <h2 class="section-heading">Patient details</h2>
 
         <div class="field-row">
@@ -90,7 +113,10 @@
           </select>
         </div>
 
-        <h2 class="section-heading spaced">Measured BP (optional)</h2>
+        <div class="measured-intro">
+          <span class="form-step">OPTIONAL · STEP 2</span>
+          <h2 class="section-heading spaced">Measured BP</h2>
+        </div>
         <p class="field-hint">Enter both readings from a BP monitor to use them for the BP type and guidance.</p>
 
         <div class="field-row">
@@ -113,6 +139,7 @@
 
         <div class="field">
           <label>Warning symptoms (if present)</label>
+          <p class="field-hint">Select any symptoms currently present. This section helps display safety guidance; it does not diagnose a condition.</p>
           <div class="symptom-grid">
             {% for key, label in red_flag_symptoms.items() %}
             <label class="symptom-card">
