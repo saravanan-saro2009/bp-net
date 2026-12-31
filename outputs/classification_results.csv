@@ -1,0 +1,5 @@
+Model,Accuracy,Precision,Recall,F1
+Logistic Regression,0.6612,0.5049,0.6193,0.5562
+Random Forest,0.652,0.4942,0.6395,0.5576
+XGBoost,0.651,0.4933,0.6454,0.5592
+ANN (MLP),0.6508,0.4932,0.6688,0.5677

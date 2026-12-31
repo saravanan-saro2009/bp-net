@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - BP-Net{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Predict Blood Pressure</h2>
+  <p style="font-size:0.9rem; color:#6b7280; margin-bottom:1rem;">
+    Enter patient details below. Active models:
+    <strong>Systolic</strong> ({{ meta.best_systolic_model }}),
+    <strong>Diastolic</strong> ({{ meta.best_diastolic_model }}),
+    <strong>Hypertension Risk</strong> ({{ meta.best_classifier_model }}).
+  </p>
+
+  <form method="POST">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="age_years">Age (years)</label>
+        <input type="number" step="0.1" min="18" max="100" id="age_years" name="age_years" value="50" required />
+      </div>
+      <div class="form-group">
+        <label for="gender">Gender</label>
+        <select id="gender" name="gender" required>
+          <option value="1">Female</option>
+          <option value="2">Male</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="height">Height (cm)</label>
+        <input type="number" step="0.1" min="120" max="220" id="height" name="height" value="165" required />
+      </div>
+      <div class="form-group">
+        <label for="weight">Weight (kg)</label>
+        <input type="number" step="0.1" min="30" max="200" id="weight" name="weight" value="72" required />
+      </div>
+      <div class="form-group">
+        <label for="cholesterol">Cholesterol</label>
+        <select id="cholesterol" name="cholesterol" required>
+          <option value="1">1 - Normal</option>
+          <option value="2">2 - Above Normal</option>
+          <option value="3">3 - Well Above Normal</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="gluc">Glucose</label>
+        <select id="gluc" name="gluc" required>
+          <option value="1">1 - Normal</option>
+          <option value="2">2 - Above Normal</option>
+          <option value="3">3 - Well Above Normal</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="alco">Alcohol Intake</label>
+        <select id="alco" name="alco" required>
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+    </div>
+    <button type="submit" class="btn">Predict Blood Pressure</button>
+  </form>
+</div>
+
+{% if latest %}
+<div class="card">
+  <h3>Latest Prediction Result</h3>
+  <div class="result-box">
+    <div class="metric">
+      <div class="value">{{ latest.pred_systolic }}</div>
+      <div class="label">Systolic BP (mmHg)</div>
+    </div>
+    <div class="metric">
+      <div class="value">{{ latest.pred_diastolic }}</div>
+      <div class="label">Diastolic BP (mmHg)</div>
+    </div>
+    <div class="metric">
+      <div class="value">{{ latest.bmi }}</div>
+      <div class="label">Calculated BMI</div>
+    </div>
+    <div class="metric">
+      <div class="value">{{ latest.risk_prob }}%</div>
+      <div class="label">Risk Probability</div>
+    </div>
+  </div>
+  <p style="margin-top:0.75rem;">
+    <strong>Risk Level:</strong>
+    {% if 'High' in latest.risk_level %}
+      <span class="badge badge-high">{{ latest.risk_level }}</span>
+    {% elif 'Moderate' in latest.risk_level %}
+      <span class="badge badge-mod">{{ latest.risk_level }}</span>
+    {% else %}
+      <span class="badge badge-low">{{ latest.risk_level }}</span>
+    {% endif %}
+    &nbsp;&nbsp;
+    <a class="btn btn-sm" href="{{ url_for('download_report', pred_id=latest.id) }}">Download PDF Report</a>
+  </p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Recent Predictions</h3>
+  {% if recent %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Age</th>
+          <th>BMI</th>
+          <th>Systolic</th>
+          <th>Diastolic</th>
+          <th>Risk Level</th>
+          <th>PDF</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in recent %}
+        <tr>
+          <td>{{ r.created_at }}</td>
+          <td>{{ r.age_years }}</td>
+          <td>{{ r.bmi }}</td>
+          <td>{{ r.pred_systolic }} mmHg</td>
+          <td>{{ r.pred_diastolic }} mmHg</td>
+          <td>{{ r.risk_level }}</td>
+          <td><a class="btn btn-sm" href="{{ url_for('download_report', pred_id=r.id) }}">PDF</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:0.75rem;"><a href="{{ url_for('history') }}">View full history &rarr;</a></p>
+  {% else %}
+  <p style="color:#6b7280;">No predictions yet. Submit the form above to get started.</p>
+  {% endif %}
+</div>
+{% endblock %}

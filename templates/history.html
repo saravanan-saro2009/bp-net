@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}History - BP-Net{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Prediction History</h2>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Date</th>
+          <th>Age</th>
+          <th>Height</th>
+          <th>Weight</th>
+          <th>BMI</th>
+          <th>Systolic</th>
+          <th>Diastolic</th>
+          <th>Risk Level</th>
+          <th>Prob</th>
+          <th>Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td>{{ r.created_at }}</td>
+          <td>{{ r.age_years }}</td>
+          <td>{{ r.height }} cm</td>
+          <td>{{ r.weight }} kg</td>
+          <td>{{ r.bmi }}</td>
+          <td>{{ r.pred_systolic }}</td>
+          <td>{{ r.pred_diastolic }}</td>
+          <td>{{ r.risk_level }}</td>
+          <td>{{ r.risk_prob }}%</td>
+          <td><a class="btn btn-sm" href="{{ url_for('download_report', pred_id=r.id) }}">PDF</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color:#6b7280;">No predictions saved yet. Go to <a href="{{ url_for('dashboard') }}">Predict</a> to create one.</p>
+  {% endif %}
+</div>
+{% endblock %}

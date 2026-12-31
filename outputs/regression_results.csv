@@ -1,0 +1,9 @@
+Target,Model,MAE,RMSE
+Systolic,Linear Regression,11.458,15.342
+Systolic,Random Forest,11.497,15.402
+Systolic,XGBoost,11.442,15.322
+Systolic,ANN (MLP),11.476,15.351
+Diastolic,Linear Regression,6.497,8.89
+Diastolic,Random Forest,6.526,8.907
+Diastolic,XGBoost,6.5,8.871
+Diastolic,ANN (MLP),6.528,8.889
