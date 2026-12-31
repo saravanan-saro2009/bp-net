@@ -30,6 +30,7 @@
           </svg>
           History
         </a>
+        <a class="nav-item {% if active_page == 'guide' %}active{% endif %}" href="{{ url_for('user_guide') }}">User guide</a>
       {% endif %}
     </div>
 
