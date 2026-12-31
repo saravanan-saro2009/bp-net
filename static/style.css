@@ -1284,3 +1284,25 @@ a:hover {
 @media(max-width:920px){.dashboard-grid{grid-template-columns:1fr}.dashboard-intro{align-items:flex-start;flex-direction:column}.intro-side-note{max-width:100%}.how-to-strip{grid-template-columns:1fr 1fr}.how-to-title{grid-column:1/-1}}
 @media(max-width:640px){.dashboard-intro{padding:8px 1px 17px;gap:14px}.dashboard-intro h1{font-size:27px}.how-to-strip{grid-template-columns:1fr;padding:14px}.how-to-title{grid-column:auto}.panel-body{padding:16px}.dashboard-grid{gap:15px}}
 @media(prefers-reduced-motion:reduce){.dashboard-grid>.panel,.panel{transition:none}}
+
+
+/* User Guide */
+.guide-hero{padding:22px 4px 25px;max-width:760px}
+.guide-hero h1{margin:10px 0 8px;font-size:clamp(28px,3vw,38px);line-height:1.13;letter-spacing:-.045em;color:#16343a}
+.guide-hero p{color:#6c7f85;font-size:14px;line-height:1.7}
+.guide-layout{display:grid;grid-template-columns:210px minmax(0,1fr);align-items:start;gap:20px}
+.guide-index{position:sticky;top:78px}
+.guide-index .panel-body{display:grid;gap:12px}
+.guide-index a{font-size:12px;color:#526d72;font-weight:600;padding:5px 0;border-bottom:1px solid #edf2f1}
+.guide-index a:hover{color:#14776f}
+.guide-content{display:grid;gap:14px}
+.guide-section{scroll-margin-top:80px}
+.guide-section .panel-body{padding:23px 25px}
+.guide-number{display:inline-flex;align-items:center;justify-content:center;width:29px;height:29px;background:#e9f5f2;color:#18756d;border-radius:9px;font-weight:800;font-size:11px;margin-bottom:10px}
+.guide-section h2{font-size:18px;letter-spacing:-.025em;color:#193a40;margin-bottom:9px}
+.guide-section p,.guide-section li{font-size:13px;color:#5e7379;line-height:1.75}
+.guide-section ol{padding-left:19px;margin:10px 0}
+.guide-section li{padding:3px 0}
+.guide-callout{padding:12px 14px;margin-top:14px;background:#f1f8f6;border:1px solid #dcece7;border-radius:10px;color:#526f70;font-size:12px;line-height:1.6}
+.guide-callout strong{display:block;color:#176d65;margin-bottom:2px}
+@media(max-width:760px){.guide-layout{grid-template-columns:1fr}.guide-index{position:static}.guide-index .panel-body{grid-template-columns:1fr 1fr}.guide-index .how-to-kicker{grid-column:1/-1}.guide-section .panel-body{padding:19px}}
