@@ -3,225 +3,80 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}BP-Net Health Dashboard{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script>
-    (function () {
-      var t = localStorage.getItem("bpnet-theme");
-      if (t === "dark" || t === "light") {
-        document.documentElement.setAttribute("data-theme", t);
-      }
-    })();
-  </script>
+  <title>{% block title %}BP-Net{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
-  {% if session.get('user_id') %}
-  <div class="app-shell">
-    <!-- Mobile Drawer Backdrop -->
-    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
-
-    <!-- Slim Fixed Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
-      <div>
-        <a class="sidebar-brand" href="{{ url_for('index') }}">
-          <span class="brand-mark">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-            </svg>
-          </span>
-          <span>
-            BP-Net
-            <span class="brand-sub">HealthTech AI</span>
-          </span>
-        </a>
-
-        <div class="side-section-label">Workspace</div>
-        <nav class="side-nav">
-          <a class="side-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-            </svg>
-            <span>Dashboard</span>
-          </a>
-
-          <a class="side-link {% if active_page == 'history' %}active{% endif %}" href="{{ url_for('history') }}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-              <path d="M3 3v5h5"></path>
-              <path d="M12 7v5l4 2"></path>
-            </svg>
-            <span>History &amp; Trends</span>
-          </a>
-
-          <a class="side-link" href="{{ url_for('dashboard') }}#predict-form">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"></circle>
-              <line x1="12" y1="8" x2="12" y2="16"></line>
-              <line x1="8" y1="12" x2="16" y2="12"></line>
-            </svg>
-            <span>New Check</span>
-          </a>
-        </nav>
-
-        <div class="side-section-label" style="margin-top:0.85rem;">Account</div>
-        <nav class="side-nav">
-          <a class="side-link side-link-danger" href="{{ url_for('logout') }}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-            <span>Logout</span>
-          </a>
-        </nav>
-      </div>
-
-      <div class="side-footer-card">
-        <strong><span class="status-dot"></span> Models Ready</strong>
-        Local SQLite storage active. Educational project, not medical advice.
-      </div>
-    </aside>
-
-    <!-- Main Area -->
-    <div class="main-area">
-      <!-- Clean Glassmorphic Sticky Header -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" class="menu-btn" id="menu-toggle" aria-label="Open menu">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-          </button>
-          <div class="greeting-block">
-            <span class="greeting-title">Good day, {{ session.get('username') }}</span>
-            <span class="greeting-sub">Blood pressure insights &amp; risk overview</span>
-          </div>
-        </div>
-
-        <div class="topbar-right">
-          <span class="user-pill">
-            <span class="user-avatar">{{ session.get('username', 'U')[0] }}</span>
-            <span>{{ session.get('username') }}</span>
-          </span>
-
-          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle light and dark theme" title="Toggle theme">
-            <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-            </svg>
-            <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-            </svg>
-          </button>
-
-          <a class="btn btn-sm" href="{{ url_for('dashboard') }}#predict-form">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            <span>New Check</span>
-          </a>
-        </div>
-      </header>
-
-      <main class="content">
-        <!-- Sleek Compact Amber Info Strip -->
-        <div class="disclaimer-strip" role="note">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-          </svg>
-          <span>Educational project, not medical advice. A doctor decides treatment.</span>
-        </div>
-
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, message in messages %}
-              <div class="alert alert-{{ category }}">{{ message }}</div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        {% block content %}{% endblock %}
-      </main>
-
-      <footer>
-        BP-Net &bull; Machine Learning Framework for Blood Pressure Prediction &bull; Educational project, not medical advice. A doctor decides treatment.
-      </footer>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="{{ url_for('index') }}">BP-Net</a>
+      {% if session.get('user_id') %}
+        <a class="nav-item {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}#predict-form">New Check</a>
+        <a class="nav-item {% if active_page == 'history' %}active{% endif %}" href="{{ url_for('history') }}">History</a>
+      {% endif %}
     </div>
-  </div>
-  {% else %}
-  <header class="public-topbar">
-    <a class="public-brand" href="{{ url_for('index') }}">
-      <span class="brand-mark">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-        </svg>
-      </span>
-      <span>BP-Net</span>
-    </a>
+
     <div class="topbar-right">
-      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle light and dark theme" title="Toggle theme">
-        <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-        </svg>
-        <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="5"></circle>
-          <line x1="12" y1="1" x2="12" y2="3"></line>
-          <line x1="12" y1="21" x2="12" y2="23"></line>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-          <line x1="1" y1="12" x2="3" y2="12"></line>
-          <line x1="21" y1="12" x2="23" y2="12"></line>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-        </svg>
-      </button>
-      <a class="btn btn-outline btn-sm" href="{{ url_for('login') }}">Login</a>
-      <a class="btn btn-sm" href="{{ url_for('register') }}">Register</a>
+      {% if session.get('user_id') %}
+        <span class="nav-user">{{ session.get('username') }}</span>
+        <a class="nav-item" href="{{ url_for('logout') }}">Logout</a>
+      {% else %}
+        <a class="nav-item" href="{{ url_for('login') }}">Login</a>
+        <a class="nav-item" href="{{ url_for('register') }}">Register</a>
+      {% endif %}
     </div>
   </header>
 
-  <main>
-    <div style="max-width:900px; margin:1.15rem auto 0; padding:0 1.25rem;">
-      <div class="disclaimer-strip" style="margin-bottom:0.75rem;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <line x1="12" y1="8" x2="12" y2="12"></line>
-          <line x1="12" y1="16" x2="12.01" y2="16"></line>
-        </svg>
-        <span>Educational project, not medical advice. A doctor decides treatment.</span>
-      </div>
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          {% for category, message in messages %}
-            <div class="alert alert-{{ category }}">{{ message }}</div>
-          {% endfor %}
-        {% endif %}
-      {% endwith %}
-    </div>
+  <main class="page-wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
     {% block auth_content %}{% endblock %}
   </main>
 
-  <footer>
-    BP-Net &bull; Educational project, not medical advice. A doctor decides treatment.
+  <footer class="site-footer">
+    <span>Educational project, not medical advice. A doctor decides treatment.</span>
+    {% if session.get('user_id') and meta is defined %}
+      <a href="#about-model" data-open-about>About the model</a>
+    {% endif %}
   </footer>
+
+  {% if session.get('user_id') and meta is defined %}
+  <div class="modal-overlay" id="about-model-modal" role="dialog" aria-modal="true" aria-labelledby="about-model-title">
+    <div class="modal-box">
+      <div class="panel-header">
+        <span class="panel-title" id="about-model-title">About the model</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="about-model-close">Close</button>
+      </div>
+      <div class="panel-body">
+        <table class="bp-summary-table" style="margin-bottom:8px;">
+          <tbody>
+            <tr>
+              <th>Systolic BP model</th>
+              <td>{{ meta.best_systolic_model }}</td>
+            </tr>
+            <tr>
+              <th>Diastolic BP model</th>
+              <td>{{ meta.best_diastolic_model }}</td>
+            </tr>
+            <tr>
+              <th>Hypertension classifier</th>
+              <td>{{ meta.best_classifier_model }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="panel-meta">
+          Trained on cleaned patient records from the Kaggle Cardiovascular Disease dataset. Used for educational estimates only.
+        </p>
+      </div>
+    </div>
+  </div>
   {% endif %}
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>

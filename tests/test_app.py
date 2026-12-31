@@ -1,5 +1,5 @@
 """
-Automated Tests for BP-Net 2026 HealthTech SaaS UI, BP Type, Guidance & PDF Report.
+Automated Tests for BP-Net Clinical Hospital UI, BP Type, Guidance & PDF Report.
 Run with: pytest -v
 """
 
@@ -47,25 +47,25 @@ def test_bp_type_categories_and_higher_rule():
     assert classify_bp(145, 55)["label"] == "Grade 1 hypertension"
 
 
-def test_login_page_fonts_theme_and_disclaimer(client):
+def test_login_page_offline_and_footer_disclaimer(client):
     res = client.get("/login")
     assert res.status_code == 200
-    assert b"Plus+Jakarta+Sans" in res.data
-    assert b"family=Inter" in res.data
-    assert b"theme-toggle" in res.data
+    assert b"https://" not in res.data
+    assert b"http://" not in res.data
     assert b"Educational project, not medical advice" in res.data
     assert b"A doctor decides treatment" in res.data
 
 
-def test_dashboard_hero_sparkline_and_measured_180_110_flow(client):
+def test_dashboard_report_history_filter_and_pdf(client):
     # Register & login
     client.post("/register", data={"username": "saro", "password": "secret"}, follow_redirects=True)
     res = client.post("/login", data={"username": "saro", "password": "secret"}, follow_redirects=True)
     assert res.status_code == 200
-    assert b"Good day, saro" in res.data
-    assert b"theme-toggle" in res.data
+    assert b"Patient details" in res.data
+    assert b"Measured BP (optional)" in res.data
+    assert b"About the model" in res.data
 
-    # 1. Prediction WITHOUT measured BP -> Estimated label + Hero gauge + Sparkline
+    # 1. Prediction WITHOUT measured BP -> Estimated label + reference table + guidance
     res = client.post("/dashboard", data={
         "age_years": "52",
         "gender": "2",
@@ -76,15 +76,13 @@ def test_dashboard_hero_sparkline_and_measured_180_110_flow(client):
         "alco": "0",
     }, follow_redirects=True)
     assert res.status_code == 200
-    assert b"bp-gauge-needle" in res.data
-    assert b"risk-bar-fill" in res.data
-    assert b"bpSparklineChart" in res.data
-    assert b"data-pdf-btn" in res.data
     assert b"Estimated type, confirm with a BP monitor" in res.data
-    assert b"Lifestyle &amp; Follow-Up Guidance" in res.data
+    assert b"Reference range" in res.data
+    assert b"Guidance" in res.data
     assert b"A doctor decides treatment." in res.data
+    assert b"Download PDF" in res.data
 
-    # 2. Prediction WITH measured BP 185/112 -> Grade 3 + 108 Emergency Banner
+    # 2. Prediction WITH measured BP 185/112 -> Grade 3 + 108 emergency notice
     res = client.post("/dashboard", data={
         "age_years": "52",
         "gender": "2",
@@ -101,14 +99,16 @@ def test_dashboard_hero_sparkline_and_measured_180_110_flow(client):
     assert b"call 108" in res.data
     assert b"5 minutes" in res.data
 
-    # 3. History page renders interactive chart & both records
+    # 3. History page has date filter & simple line chart
     res = client.get("/history")
     assert res.status_code == 200
+    assert b"filter-from" in res.data
+    assert b"filter-to" in res.data
     assert b"bpHistoryChart" in res.data
     assert b"Grade 3 hypertension" in res.data
-    assert b"185.0 / 112.0" in res.data
+    assert b"185.0 / 112.0 mmHg" in res.data
 
-    # 4. PDF report download for emergency record #2
+    # 4. PDF download succeeds
     res = client.get("/report/2")
     assert res.status_code == 200
     assert res.mimetype == "application/pdf"

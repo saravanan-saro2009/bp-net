@@ -1,91 +1,87 @@
 {% extends "base.html" %}
-{% block title %}History & Trends - BP-Net{% endblock %}
+{% block title %}History - BP-Net{% endblock %}
 {% block content %}
-<div class="card animate-in" style="--stagger:0;">
-  <div class="card-header">
-    <div>
-      <div class="card-title">
-        <span class="card-title-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
-        </span>
-        <span>Blood Pressure History &amp; Trends</span>
-      </div>
-      <div class="card-subtitle">Hover over points to inspect up to 15 most recent readings</div>
-    </div>
-    <a class="btn btn-sm" href="{{ url_for('dashboard') }}#predict-form">+ New Check</a>
-  </div>
 
-  {% if chart_data %}
-    <div class="chart-wrap">
+<section class="panel" style="margin-bottom: 16px;">
+  <div class="panel-header">
+    <h1 class="panel-title">BP Trend</h1>
+    <span class="panel-meta">Last {{ chart_data|length }} records</span>
+  </div>
+  <div class="panel-body">
+    {% if chart_data %}
       <canvas id="bpHistoryChart" class="chart-canvas"></canvas>
-      <div class="chart-tooltip" id="history-tooltip"></div>
-    </div>
-    <div class="chart-legend" style="margin-top:0.65rem;">
-      <span><span class="legend-dot" style="background:var(--primary);"></span>Predicted Systolic</span>
-      <span><span class="legend-dot" style="background:#0284c7;"></span>Predicted Diastolic</span>
-      <span><span class="legend-dot" style="background:#ef4444;"></span>Measured Systolic (dashed)</span>
-    </div>
-    <script id="bp-chart-data" type="application/json">{{ chart_data|tojson }}</script>
-  {% else %}
-    <p class="card-subtitle">No history yet. Complete a check on the Dashboard to see your chart.</p>
-  {% endif %}
-</div>
+      <div class="chart-key">
+        <span style="color:#1e4e79;">&#9473; Predicted systolic</span>
+        <span style="color:#4b5563;">&#9473; Predicted diastolic</span>
+        <span style="color:#b91c1c;">- - Measured systolic / 140 mmHg line</span>
+      </div>
+      <script id="bp-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+    {% else %}
+      <p class="panel-meta">No records yet.</p>
+    {% endif %}
+  </div>
+</section>
 
-<div class="card animate-in" style="--stagger:1;">
-  <div class="card-header">
-    <div class="card-title">All Saved Predictions (<span class="tabular">{{ rows|length }}</span>)</div>
+<section class="panel">
+  <div class="panel-header">
+    <h2 class="panel-title">History (<span id="history-count">{{ rows|length }}</span>)</h2>
+    <div class="filter-bar">
+      <label for="filter-from">From</label>
+      <input type="date" id="filter-from" />
+      <label for="filter-to">To</label>
+      <input type="date" id="filter-to" />
+      <button type="button" class="btn btn-secondary btn-sm" id="filter-clear">Clear</button>
+    </div>
   </div>
-  {% if rows %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Date</th>
-          <th>Age</th>
-          <th>BMI</th>
-          <th>Predicted BP</th>
-          <th>Measured BP</th>
-          <th>BP Type</th>
-          <th>Risk</th>
-          <th>Report</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in rows %}
-        <tr>
-          <td>{{ r.id }}</td>
-          <td>{{ r.created_at }}</td>
-          <td>{{ r.age_years }}</td>
-          <td>{{ r.bmi }}</td>
-          <td>{{ r.pred_systolic }} / {{ r.pred_diastolic }}</td>
-          <td>
-            {% if r.is_measured %}
-              {{ r.measured_systolic }} / {{ r.measured_diastolic }}
-            {% else %}
-              <span style="color:var(--muted);">&mdash;</span>
-            {% endif %}
-          </td>
-          <td>
-            <span class="bp-badge" style="background:{{ r.bp_bg }}; color:{{ r.bp_color }};">
+
+  <div class="panel-body" style="padding: 0;">
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Date</th>
+            <th>Age</th>
+            <th>BMI</th>
+            <th>Predicted BP</th>
+            <th>Measured BP</th>
+            <th>BP Type</th>
+            <th>Risk</th>
+            <th>Report</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr data-date="{{ r.created_at[:10] }}">
+            <td>{{ r.id }}</td>
+            <td>{{ r.created_at }}</td>
+            <td>{{ r.age_years }} yrs</td>
+            <td>{{ r.bmi }}</td>
+            <td>{{ r.pred_systolic }} / {{ r.pred_diastolic }} mmHg</td>
+            <td>
+              {% if r.is_measured %}
+                {{ r.measured_systolic }} / {{ r.measured_diastolic }} mmHg
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
+            <td class="{% if r.bp_type in ['Optimal', 'Normal'] %}status-green{% elif r.bp_type == 'High normal' %}status-amber{% elif r.bp_type == 'Low BP' %}status-blue{% else %}status-red{% endif %}" style="font-weight: 600;">
               {{ r.bp_type }}
-            </span>
-          </td>
-          <td>{{ r.risk_prob }}%</td>
-          <td>
-            <a class="btn btn-outline btn-sm" data-pdf-btn href="{{ url_for('download_report', pred_id=r.id) }}">
-              <span class="btn-label">PDF</span>
-            </a>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+            </td>
+            <td>{{ r.risk_prob }}%</td>
+            <td><a href="{{ url_for('download_report', pred_id=r.id) }}">PDF</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-result">
+      No records saved yet. <a href="{{ url_for('dashboard') }}">New Check</a>
+    </div>
+    {% endif %}
   </div>
-  {% else %}
-  <p class="card-subtitle">No predictions saved yet. Go to <a href="{{ url_for('dashboard') }}">Dashboard</a> to create one.</p>
-  {% endif %}
-</div>
+</section>
+
 {% endblock %}

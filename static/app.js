@@ -1,397 +1,228 @@
-/* ==========================================================================
-   BP-Net Interactive Frontend JS
-   - Light / Dark theme toggle (persisted in localStorage)
-   - Responsive mobile sidebar drawer
-   - Animated SVG BP Gauge needle sweep
-   - Animated number count-up (BP, BMI, risk %)
-   - Animated Hypertension Risk Probability progress bar & pin
-   - Interactive HTML5 Canvas Sparkline & History Chart with hover tooltips
-   - Download PDF button loading feedback
-   - Respects prefers-reduced-motion
-   ========================================================================== */
+/* BP-Net minimal offline JavaScript (no external CDN) */
 
-(function () {
-  // Apply saved theme immediately if script runs before paint
-  const savedTheme = localStorage.getItem("bpnet-theme");
-  if (savedTheme === "dark" || savedTheme === "light") {
-    document.documentElement.setAttribute("data-theme", savedTheme);
-  }
-})();
-
-document.addEventListener("DOMContentLoaded", () => {
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // 1. Light / Dark Mode Toggle
-  const themeBtn = document.getElementById("theme-toggle");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-      const next = current === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem("bpnet-theme", next);
-      // Redraw charts with updated theme colors
-      window.dispatchEvent(new Event("bpnet-theme-change"));
-    });
-  }
-
-  // 2. Mobile Sidebar Drawer
-  const menuBtn = document.getElementById("menu-toggle");
-  const sidebar = document.getElementById("sidebar");
-  const backdrop = document.getElementById("sidebar-backdrop");
-
-  function closeSidebar() {
-    if (sidebar) sidebar.classList.remove("open");
-    if (backdrop) backdrop.classList.remove("open");
-  }
-
-  if (menuBtn && sidebar) {
-    menuBtn.addEventListener("click", () => {
-      const isOpen = sidebar.classList.toggle("open");
-      if (backdrop) backdrop.classList.toggle("open", isOpen);
-    });
-  }
-  if (backdrop) {
-    backdrop.addEventListener("click", closeSidebar);
-  }
-
-  // 3. Live BMI Preview in Input Form
-  const heightInput = document.getElementById("height");
-  const weightInput = document.getElementById("weight");
-  const bmiBadge = document.getElementById("bmi-preview-value");
+document.addEventListener("DOMContentLoaded", function () {
+  // 1. Live BMI calculation beside weight input
+  var heightEl = document.getElementById("height");
+  var weightEl = document.getElementById("weight");
+  var bmiEl = document.getElementById("bmi-value");
 
   function updateBmi() {
-    if (!heightInput || !weightInput || !bmiBadge) return;
-    const h = parseFloat(heightInput.value);
-    const w = parseFloat(weightInput.value);
+    if (!heightEl || !weightEl || !bmiEl) return;
+    var h = parseFloat(heightEl.value);
+    var w = parseFloat(weightEl.value);
     if (h >= 120 && h <= 220 && w >= 30 && w <= 200) {
-      bmiBadge.textContent = (w / Math.pow(h / 100, 2)).toFixed(1);
+      bmiEl.textContent = (w / Math.pow(h / 100, 2)).toFixed(1);
     } else {
-      bmiBadge.textContent = "--";
+      bmiEl.textContent = "--";
     }
   }
-  if (heightInput && weightInput) {
-    heightInput.addEventListener("input", updateBmi);
-    weightInput.addEventListener("input", updateBmi);
+
+  if (heightEl && weightEl) {
+    heightEl.addEventListener("input", updateBmi);
+    weightEl.addEventListener("input", updateBmi);
     updateBmi();
   }
 
-  // 4. Animated BP Gauge Needle Sweep
-  const needle = document.getElementById("bp-gauge-needle");
-  if (needle) {
-    const targetAngle = parseFloat(needle.getAttribute("data-angle") || "0");
-    if (prefersReduced) {
-      needle.style.transform = `rotate(${targetAngle}deg)`;
-    } else {
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          needle.style.transform = `rotate(${targetAngle}deg)`;
-        }, 120);
-      });
-    }
-  }
+  // 2. "About the model" dialog toggle (keeps backend routes unchanged)
+  var aboutLinks = document.querySelectorAll("[data-open-about]");
+  var aboutModal = document.getElementById("about-model-modal");
+  var aboutClose = document.getElementById("about-model-close");
 
-  // 5. Animated Risk Probability Bar & Pin
-  const riskFill = document.getElementById("risk-bar-fill");
-  const riskPin = document.getElementById("risk-bar-pin");
-  if (riskFill && riskPin) {
-    const pct = Math.max(0, Math.min(100, parseFloat(riskFill.getAttribute("data-pct") || "0")));
-    const pinPct = Math.max(2, Math.min(98, pct));
-    if (prefersReduced) {
-      riskFill.style.width = `${pct}%`;
-      riskPin.style.left = `${pinPct}%`;
-    } else {
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          riskFill.style.width = `${pct}%`;
-          riskPin.style.left = `${pinPct}%`;
-        }, 150);
-      });
-    }
-  }
-
-  // 6. Animated Count-Up Numbers
-  document.querySelectorAll("[data-count-to]").forEach((el) => {
-    const target = parseFloat(el.getAttribute("data-count-to"));
-    const decimals = parseInt(el.getAttribute("data-decimals") || "0", 10);
-    const suffix = el.getAttribute("data-suffix") || "";
-    if (Number.isNaN(target)) return;
-
-    if (prefersReduced) {
-      el.textContent = target.toFixed(decimals) + suffix;
-      return;
-    }
-
-    const duration = 850;
-    const start = performance.now();
-    function tick(now) {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const val = target * eased;
-      el.textContent = val.toFixed(decimals) + suffix;
-      if (progress < 1) requestAnimationFrame(tick);
-      else el.textContent = target.toFixed(decimals) + suffix;
-    }
-    requestAnimationFrame(tick);
-  });
-
-  // 7. Download PDF Button Loading Feedback
-  document.querySelectorAll("[data-pdf-btn]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (btn.classList.contains("is-loading")) return;
-      const label = btn.querySelector(".btn-label");
-      const origText = label ? label.textContent : "";
-      const spinner = document.createElement("span");
-      spinner.className = "btn-spinner";
-      btn.classList.add("is-loading");
-      btn.prepend(spinner);
-      if (label) label.textContent = "Generating PDF...";
-
-      setTimeout(() => {
-        btn.classList.remove("is-loading");
-        if (spinner.parentNode) spinner.remove();
-        if (label) label.textContent = origText;
-      }, 1800);
+  aboutLinks.forEach(function (link) {
+    link.addEventListener("click", function (e) {
+      if (!aboutModal) return;
+      e.preventDefault();
+      aboutModal.classList.add("open");
     });
   });
 
-  // 8. Interactive Canvas Trend / Sparkline Charts with Hover Tooltips
-  const chartDataEl = document.getElementById("bp-chart-data");
-  if (chartDataEl) {
-    let points = [];
+  if (aboutClose && aboutModal) {
+    aboutClose.addEventListener("click", function () {
+      aboutModal.classList.remove("open");
+    });
+    aboutModal.addEventListener("click", function (e) {
+      if (e.target === aboutModal) {
+        aboutModal.classList.remove("open");
+      }
+    });
+  }
+
+  // 3. History table date filter (client-side)
+  var fromInput = document.getElementById("filter-from");
+  var toInput = document.getElementById("filter-to");
+  var clearBtn = document.getElementById("filter-clear");
+  var countEl = document.getElementById("history-count");
+  var historyRows = document.querySelectorAll("tr[data-date]");
+
+  function applyDateFilter() {
+    if (!historyRows.length) return;
+    var fromVal = fromInput ? fromInput.value : "";
+    var toVal = toInput ? toInput.value : "";
+    var visible = 0;
+
+    historyRows.forEach(function (row) {
+      var rowDate = row.getAttribute("data-date") || ""; // YYYY-MM-DD
+      var show = true;
+      if (fromVal && rowDate < fromVal) show = false;
+      if (toVal && rowDate > toVal) show = false;
+      row.style.display = show ? "" : "none";
+      if (show) visible += 1;
+    });
+
+    if (countEl) countEl.textContent = String(visible);
+  }
+
+  if (fromInput) fromInput.addEventListener("change", applyDateFilter);
+  if (toInput) toInput.addEventListener("change", applyDateFilter);
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function () {
+      if (fromInput) fromInput.value = "";
+      if (toInput) toInput.value = "";
+      applyDateFilter();
+    });
+  }
+
+  // 4. Simple offline line chart on History page
+  var canvas = document.getElementById("bpHistoryChart");
+  var dataEl = document.getElementById("bp-chart-data");
+  if (canvas && dataEl) {
     try {
-      points = JSON.parse(chartDataEl.textContent || "[]");
-    } catch (e) {
-      points = [];
-    }
-
-    const sparkCanvas = document.getElementById("bpSparklineChart");
-    const sparkTip = document.getElementById("sparkline-tooltip");
-    if (sparkCanvas && points.length > 0) {
-      initInteractiveChart(sparkCanvas, sparkTip, points, true);
-    }
-
-    const fullCanvas = document.getElementById("bpHistoryChart");
-    const fullTip = document.getElementById("history-tooltip");
-    if (fullCanvas && points.length > 0) {
-      initInteractiveChart(fullCanvas, fullTip, points, false);
+      var points = JSON.parse(dataEl.textContent || "[]");
+      if (points.length > 0) {
+        drawSimpleLineChart(canvas, points);
+        window.addEventListener("resize", function () {
+          drawSimpleLineChart(canvas, points);
+        });
+      }
+    } catch (err) {
+      // Ignore invalid chart JSON silently
     }
   }
 });
 
-function initInteractiveChart(canvas, tooltip, points, compact) {
-  let coords = [];
+function drawSimpleLineChart(canvas, points) {
+  var ctx = canvas.getContext("2d");
+  var dpr = window.devicePixelRatio || 1;
+  var cssW = canvas.parentElement.clientWidth || 640;
+  var cssH = 220;
 
-  function isDark() {
-    return document.documentElement.getAttribute("data-theme") === "dark";
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  canvas.style.width = cssW + "px";
+  canvas.style.height = cssH + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var padL = 42;
+  var padR = 16;
+  var padT = 16;
+  var padB = 32;
+  var plotW = Math.max(40, cssW - padL - padR);
+  var plotH = Math.max(40, cssH - padT - padB);
+
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  var minY = 50;
+  var maxY = 180;
+  points.forEach(function (p) {
+    [p.pred_sys, p.pred_dia, p.meas_sys, p.meas_dia].forEach(function (v) {
+      if (typeof v === "number") {
+        if (v - 10 < minY) minY = Math.floor((v - 10) / 10) * 10;
+        if (v + 10 > maxY) maxY = Math.ceil((v + 10) / 10) * 10;
+      }
+    });
+  });
+
+  function yPos(val) {
+    return padT + ((maxY - val) / (maxY - minY)) * plotH;
   }
 
-  function render(hoverIndex) {
-    const ctx = canvas.getContext("2d");
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = canvas.parentElement.clientWidth || 320;
-    const cssH = canvas.parentElement.clientHeight || (compact ? 165 : 255);
+  function xPos(i) {
+    return points.length === 1
+      ? padL + plotW / 2
+      : padL + (i / (points.length - 1)) * plotW;
+  }
 
-    canvas.width = cssW * dpr;
-    canvas.height = cssH * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const padL = compact ? 34 : 44;
-    const padR = 14;
-    const padT = 16;
-    const padB = compact ? 24 : 34;
-    const plotW = Math.max(40, cssW - padL - padR);
-    const plotH = Math.max(40, cssH - padT - padB);
-
-    const gridColor = isDark() ? "#1e293b" : "#e2e8f0";
-    const textColor = isDark() ? "#94a3b8" : "#64748b";
-    const sysColor = isDark() ? "#2dd4bf" : "#0f766e";
-    const diaColor = isDark() ? "#38bdf8" : "#0284c7";
-    const measColor = "#ef4444";
-
-    ctx.clearRect(0, 0, cssW, cssH);
-
-    // Y range
-    let minY = 55;
-    let maxY = 175;
-    points.forEach((p) => {
-      [p.pred_sys, p.pred_dia, p.meas_sys, p.meas_dia].forEach((v) => {
-        if (typeof v === "number") {
-          if (v - 12 < minY) minY = Math.floor((v - 12) / 10) * 10;
-          if (v + 12 > maxY) maxY = Math.ceil((v + 12) / 10) * 10;
-        }
-      });
-    });
-
-    const yPos = (val) => padT + ((maxY - val) / (maxY - minY)) * plotH;
-    const xPos = (i) =>
-      points.length === 1
-        ? padL + plotW / 2
-        : padL + (i / (points.length - 1)) * plotW;
-
-    // Horizontal grid lines
-    ctx.font = "11px Inter, system-ui, sans-serif";
-    ctx.strokeStyle = gridColor;
-    ctx.fillStyle = textColor;
-    ctx.lineWidth = 1;
-    const stepY = compact ? 40 : 20;
-    for (let v = minY; v <= maxY; v += stepY) {
-      const y = yPos(v);
-      ctx.beginPath();
-      ctx.moveTo(padL, y);
-      ctx.lineTo(cssW - padR, y);
-      ctx.stroke();
-      ctx.textAlign = "right";
-      ctx.fillText(String(v), padL - 7, y + 4);
-    }
-
-    // Threshold 140 line
-    if (140 >= minY && 140 <= maxY) {
-      const y140 = yPos(140);
-      ctx.save();
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
-      ctx.beginPath();
-      ctx.moveTo(padL, y140);
-      ctx.lineTo(cssW - padR, y140);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Hover vertical guide
-    if (typeof hoverIndex === "number" && hoverIndex >= 0 && hoverIndex < points.length) {
-      const hx = xPos(hoverIndex);
-      ctx.save();
-      ctx.strokeStyle = isDark() ? "rgba(255,255,255,0.18)" : "rgba(15,23,42,0.15)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(hx, padT);
-      ctx.lineTo(hx, padT + plotH);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Soft area fill under systolic
-    ctx.save();
-    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    grad.addColorStop(0, isDark() ? "rgba(45, 212, 191, 0.22)" : "rgba(15, 118, 110, 0.16)");
-    grad.addColorStop(1, "rgba(15, 118, 110, 0.0)");
+  // Horizontal grid lines & Y labels
+  ctx.font = "11px Segoe UI, Arial, sans-serif";
+  ctx.strokeStyle = "#e5e7eb";
+  ctx.fillStyle = "#4b5563";
+  ctx.lineWidth = 1;
+  for (var v = minY; v <= maxY; v += 20) {
+    var y = yPos(v);
     ctx.beginPath();
-    points.forEach((p, i) => {
-      const x = xPos(i);
-      const y = yPos(p.pred_sys);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    if (points.length > 1) {
-      ctx.lineTo(xPos(points.length - 1), padT + plotH);
-      ctx.lineTo(xPos(0), padT + plotH);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-    }
-    ctx.restore();
-
-    function drawLine(key, color, dashed) {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.lineWidth = compact ? 2.2 : 2.5;
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      if (dashed) ctx.setLineDash([5, 4]);
-
-      let started = false;
-      ctx.beginPath();
-      points.forEach((p, i) => {
-        const v = p[key];
-        if (typeof v === "number") {
-          const x = xPos(i);
-          const y = yPos(v);
-          if (!started) {
-            ctx.moveTo(x, y);
-            started = true;
-          } else {
-            ctx.lineTo(x, y);
-          }
-        }
-      });
-      if (started) ctx.stroke();
-      ctx.setLineDash([]);
-
-      points.forEach((p, i) => {
-        const v = p[key];
-        if (typeof v === "number") {
-          const x = xPos(i);
-          const y = yPos(v);
-          const r = hoverIndex === i ? 5.5 : (compact ? 3 : 3.8);
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-          if (hoverIndex === i) {
-            ctx.strokeStyle = isDark() ? "#0b1120" : "#ffffff";
-            ctx.lineWidth = 2;
-            ctx.stroke();
-          }
-        }
-      });
-      ctx.restore();
-    }
-
-    drawLine("pred_sys", sysColor, false);
-    drawLine("pred_dia", diaColor, false);
-    drawLine("meas_sys", measColor, true);
-
-    // X-axis labels
-    ctx.fillStyle = textColor;
-    ctx.textAlign = "center";
-    const stepX = Math.max(1, Math.ceil(points.length / (compact ? 3 : 6)));
-    points.forEach((p, i) => {
-      if (i % stepX === 0 || i === points.length - 1) {
-        const lbl = compact ? p.label.slice(0, 5) : p.label;
-        ctx.fillText(lbl, xPos(i), cssH - 8);
-      }
-    });
-
-    coords = points.map((p, i) => ({ x: xPos(i), y: yPos(p.pred_sys), point: p }));
+    ctx.moveTo(padL, y);
+    ctx.lineTo(cssW - padR, y);
+    ctx.stroke();
+    ctx.textAlign = "right";
+    ctx.fillText(String(v), padL - 6, y + 4);
   }
 
-  render(null);
+  // Axes
+  ctx.strokeStyle = "#9ca3af";
+  ctx.beginPath();
+  ctx.moveTo(padL, padT);
+  ctx.lineTo(padL, padT + plotH);
+  ctx.lineTo(cssW - padR, padT + plotH);
+  ctx.stroke();
 
-  canvas.addEventListener("mousemove", (e) => {
-    if (!coords.length) return;
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    let nearest = 0;
-    let bestDist = Infinity;
-    coords.forEach((c, i) => {
-      const d = Math.abs(c.x - mx);
-      if (d < bestDist) {
-        bestDist = d;
-        nearest = i;
+  // Reference line at 140 mmHg
+  if (140 >= minY && 140 <= maxY) {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "#b91c1c";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, yPos(140));
+    ctx.lineTo(cssW - padR, yPos(140));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function plotSeries(key, color, dashed) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    if (dashed) ctx.setLineDash([4, 4]);
+
+    var started = false;
+    ctx.beginPath();
+    points.forEach(function (p, i) {
+      var val = p[key];
+      if (typeof val === "number") {
+        if (!started) {
+          ctx.moveTo(xPos(i), yPos(val));
+          started = true;
+        } else {
+          ctx.lineTo(xPos(i), yPos(val));
+        }
       }
     });
-    render(nearest);
+    if (started) ctx.stroke();
+    ctx.setLineDash([]);
 
-    if (tooltip) {
-      const c = coords[nearest];
-      const p = c.point;
-      let html = `<div><strong>${p.label}</strong></div>`;
-      html += `<div class="tooltip-val">Pred: ${p.pred_sys} / ${p.pred_dia} mmHg</div>`;
-      if (typeof p.meas_sys === "number" && typeof p.meas_dia === "number") {
-        html += `<div class="tooltip-val">Meas: ${p.meas_sys} / ${p.meas_dia} mmHg</div>`;
+    points.forEach(function (p, i) {
+      var val = p[key];
+      if (typeof val === "number") {
+        ctx.beginPath();
+        ctx.arc(xPos(i), yPos(val), 3, 0, Math.PI * 2);
+        ctx.fill();
       }
-      tooltip.innerHTML = html;
-      tooltip.style.left = `${Math.max(55, Math.min(rect.width - 55, c.x))}px`;
-      tooltip.style.top = `${Math.max(46, c.y)}px`;
-      tooltip.classList.add("show");
+    });
+    ctx.restore();
+  }
+
+  plotSeries("pred_sys", "#1e4e79", false);
+  plotSeries("pred_dia", "#4b5563", false);
+  plotSeries("meas_sys", "#b91c1c", true);
+
+  // X labels
+  ctx.fillStyle = "#4b5563";
+  ctx.textAlign = "center";
+  var step = Math.max(1, Math.ceil(points.length / 6));
+  points.forEach(function (p, i) {
+    if (i % step === 0 || i === points.length - 1) {
+      ctx.fillText(p.label, xPos(i), cssH - 10);
     }
   });
-
-  canvas.addEventListener("mouseleave", () => {
-    render(null);
-    if (tooltip) tooltip.classList.remove("show");
-  });
-
-  window.addEventListener("resize", () => render(null));
-  window.addEventListener("bpnet-theme-change", () => render(null));
 }

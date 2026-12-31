@@ -1,50 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Login - BP-Net{% endblock %}
 {% block auth_content %}
-<div class="auth-container animate-in" style="--stagger:0;">
-  <div class="auth-wrapper">
-    <section class="auth-hero">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-      </svg>
-      <h1>BP-Net Health Dashboard</h1>
-      <p>Modern machine learning analytics for blood pressure estimation, category classification, and structured lifestyle guidance.</p>
-      <ul class="auth-features">
-        <li>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          <span>Animated BP gauge &amp; risk probability bar</span>
-        </li>
-        <li>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          <span>Optional measured BP monitor comparison</span>
-        </li>
-        <li>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          <span>Interactive trends &amp; downloadable PDF reports</span>
-        </li>
-      </ul>
-    </section>
-
-    <section class="auth-form-pane">
-      <h2>Welcome Back</h2>
-      <p class="card-subtitle" style="margin-bottom:1.35rem;">Sign in to continue to your BP-Net dashboard.</p>
-
-      <form method="POST">
-        <div class="form-group">
-          <label for="username">Username</label>
-          <input type="text" id="username" name="username" placeholder="Enter your username" required />
-        </div>
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" placeholder="Enter your password" required />
-        </div>
-        <button type="submit" class="btn" style="width:100%; margin-top:0.5rem;">Sign In</button>
-      </form>
-
-      <p class="auth-switch">
-        New to BP-Net? <a href="{{ url_for('register') }}">Create an account</a>
-      </p>
-    </section>
+<div class="panel" style="max-width: 380px; margin: 36px auto;">
+  <div class="panel-header">
+    <h1 class="panel-title">Sign in</h1>
+  </div>
+  <div class="panel-body">
+    <form method="POST">
+      <div class="field">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" required />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required />
+      </div>
+      <button type="submit" class="btn btn-block">Login</button>
+    </form>
+    <p class="panel-meta" style="margin-top: 12px;">
+      No account? <a href="{{ url_for('register') }}">Register</a>
+    </p>
   </div>
 </div>
 {% endblock %}

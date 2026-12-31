@@ -2,455 +2,271 @@
 {% block title %}Dashboard - BP-Net{% endblock %}
 {% block content %}
 
-<!-- 1. Top Bento KPI Stat Cards -->
-<section class="kpi-grid" aria-label="Dashboard summary metrics">
-  <div class="kpi-card animate-in" style="--stagger:0;">
-    <div>
-      <div class="kpi-label">Saved Records</div>
-      <div class="kpi-value kpi-num" data-count-to="{{ total_count }}" data-decimals="0">{{ total_count }}</div>
-      <div class="kpi-sub">Total SQLite history</div>
+<div class="dashboard-grid">
+  <!-- LEFT COLUMN: Patient Form -->
+  <section class="panel" id="predict-form">
+    <div class="panel-header">
+      <h1 class="panel-title">Blood Pressure Check</h1>
+      <span class="panel-meta">Records: {{ total_count }}</span>
     </div>
-    <div class="kpi-icon kpi-icon-teal">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-      </svg>
-    </div>
-  </div>
 
-  <div class="kpi-card animate-in" style="--stagger:1;">
-    <div>
-      <div class="kpi-label">Systolic Model</div>
-      <div class="kpi-value">{{ meta.best_systolic_model }}</div>
-      <div class="kpi-sub">Best MAE regression</div>
-    </div>
-    <div class="kpi-icon kpi-icon-blue">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
-        <polyline points="16 7 22 7 22 13"></polyline>
-      </svg>
-    </div>
-  </div>
+    <div class="panel-body">
+      <form method="POST">
+        <h2 class="section-heading">Patient details</h2>
 
-  <div class="kpi-card animate-in" style="--stagger:2;">
-    <div>
-      <div class="kpi-label">Diastolic Model</div>
-      <div class="kpi-value">{{ meta.best_diastolic_model }}</div>
-      <div class="kpi-sub">Baseline regression</div>
-    </div>
-    <div class="kpi-icon kpi-icon-emerald">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="18" y1="20" x2="18" y2="10"></line>
-        <line x1="12" y1="20" x2="12" y2="4"></line>
-        <line x1="6" y1="20" x2="6" y2="14"></line>
-      </svg>
-    </div>
-  </div>
-
-  <div class="kpi-card animate-in" style="--stagger:3;">
-    <div>
-      <div class="kpi-label">Risk Classifier</div>
-      <div class="kpi-value">{{ meta.best_classifier_model }}</div>
-      <div class="kpi-sub">Best F1 score (SMOTE)</div>
-    </div>
-    <div class="kpi-icon kpi-icon-amber">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-      </svg>
-    </div>
-  </div>
-</section>
-
-{% if latest %}
-  {% set a = latest.assessment %}
-  {% set bp = a.bp_type %}
-  {% set g = a.guidance %}
-
-  {% if a.is_emergency %}
-  <div class="emergency-banner animate-in" style="--stagger:4;" role="alert">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0; margin-top:2px;">
-      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-      <line x1="12" y1="9" x2="12" y2="13"></line>
-      <line x1="12" y1="17" x2="12.01" y2="17"></line>
-    </svg>
-    <div>
-      <strong>URGENT: Measured BP is 180/110 or higher</strong>
-      <p>{{ a.emergency_text }}</p>
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- 2. Latest Assessment Hero Card + Mini Sparkline -->
-  <section class="assessment-layout">
-    <div class="card hero-card animate-in" style="--stagger:4;">
-      <div class="card-header">
-        <div>
-          <div class="card-title">
-            <span class="card-title-icon">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-              </svg>
-            </span>
-            <span>Latest Assessment</span>
-          </div>
-          <div class="card-subtitle">{{ latest.created_at }} &bull; Report #{{ latest.id }}</div>
-        </div>
-        <a class="btn btn-pdf btn-sm" data-pdf-btn href="{{ url_for('download_report', pred_id=latest.id) }}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          <span class="btn-label">Download PDF Report</span>
-        </a>
-      </div>
-
-      <div class="hero-grid">
-        <!-- Animated Semicircular BP Gauge -->
-        <div class="gauge-panel">
-          <svg class="gauge-svg" viewBox="0 0 260 148" aria-label="Blood pressure gauge">
-            <defs>
-              <linearGradient id="bpArcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#3b82f6" />
-                <stop offset="28%" stop-color="#10b981" />
-                <stop offset="56%" stop-color="#f59e0b" />
-                <stop offset="82%" stop-color="#f97316" />
-                <stop offset="100%" stop-color="#ef4444" />
-              </linearGradient>
-            </defs>
-            <!-- Track -->
-            <path d="M 32 132 A 98 98 0 0 1 228 132" fill="none" stroke="var(--surface-alt)" stroke-width="18" stroke-linecap="round" />
-            <!-- Smooth Gradient Arc -->
-            <path d="M 32 132 A 98 98 0 0 1 228 132" fill="none" stroke="url(#bpArcGrad)" stroke-width="14" stroke-linecap="round" />
-
-            <!-- Animated Needle -->
-            {% set needle_angle = (bp.gauge_pct * 1.8) - 90 %}
-            <g class="gauge-needle" id="bp-gauge-needle" data-angle="{{ needle_angle }}">
-              <line x1="130" y1="132" x2="130" y2="48" stroke="var(--text)" stroke-width="4" stroke-linecap="round" />
-              <circle cx="130" cy="132" r="9" fill="var(--text)" />
-              <circle cx="130" cy="132" r="3.5" fill="var(--surface)" />
-            </g>
-
-            <text x="18" y="146" font-size="10" font-weight="600" fill="var(--muted)">Low</text>
-            <text x="112" y="16" font-size="10" font-weight="600" fill="var(--muted)">Normal</text>
-            <text x="210" y="146" font-size="10" font-weight="600" fill="var(--muted)">180+</text>
-          </svg>
-
-          <div class="bp-big">
-            <span data-count-to="{{ a.used_systolic }}" data-decimals="1">{{ a.used_systolic }}</span>
-            <span style="color:var(--muted); font-weight:500;">/</span>
-            <span data-count-to="{{ a.used_diastolic }}" data-decimals="1">{{ a.used_diastolic }}</span>
-          </div>
-          <div class="bp-unit">mmHg &bull; {% if a.is_measured %}Measured Reading{% else %}Predicted Reading{% endif %}</div>
-
-          <div>
-            <span class="glow-pill" style="background:{{ bp.bg }}; color:{{ bp.color }};">
-              <span class="glow-dot"></span>
-              <span>{{ bp.label }}</span>
-            </span>
+        <div class="field-row">
+          <div class="field">
+            <label for="age_years">Age</label>
+            <div class="input-unit">
+              <input type="number" step="0.1" min="18" max="100" id="age_years" name="age_years" value="50" required />
+              <span>years</span>
+            </div>
           </div>
 
-          <div>
-            <span class="source-tag {% if a.is_measured %}measured{% else %}estimated{% endif %}">
-              {{ a.source_label }}
-            </span>
+          <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender" required>
+              <option value="1">Female</option>
+              <option value="2">Male</option>
+            </select>
           </div>
         </div>
 
-        <!-- Dynamic Stat Chips + Animated Risk Bar + Clinical Box -->
-        <div class="hero-details">
-          <div class="chip-grid">
-            <div class="stat-chip">
-              <div class="chip-lbl">Predicted Systolic</div>
-              <div class="chip-val" data-count-to="{{ latest.pred_systolic }}" data-decimals="1">{{ latest.pred_systolic }}</div>
-              <div class="chip-unit">mmHg</div>
-            </div>
-            <div class="stat-chip">
-              <div class="chip-lbl">Predicted Diastolic</div>
-              <div class="chip-val" data-count-to="{{ latest.pred_diastolic }}" data-decimals="1">{{ latest.pred_diastolic }}</div>
-              <div class="chip-unit">mmHg</div>
-            </div>
-            <div class="stat-chip">
-              <div class="chip-lbl">Calculated BMI</div>
-              <div class="chip-val" data-count-to="{{ latest.bmi }}" data-decimals="1">{{ latest.bmi }}</div>
-              <div class="chip-unit">kg/m²</div>
+        <div class="field">
+          <label for="height">Height</label>
+          <div class="input-unit">
+            <input type="number" step="0.1" min="120" max="220" id="height" name="height" value="165" required />
+            <span>cm</span>
+          </div>
+        </div>
+
+        <div class="field-row-weight-bmi">
+          <div class="field">
+            <label for="weight">Weight</label>
+            <div class="input-unit">
+              <input type="number" step="0.1" min="30" max="200" id="weight" name="weight" value="72" required />
+              <span>kg</span>
             </div>
           </div>
-
-          <!-- Animated Risk Probability Bar -->
-          <div class="risk-box">
-            <div class="risk-header">
-              <span>Hypertension Risk Probability</span>
-              <span class="risk-percent" data-count-to="{{ latest.risk_prob }}" data-decimals="1" data-suffix="%">{{ latest.risk_prob }}%</span>
-            </div>
-            <div class="risk-track" role="progressbar" aria-valuenow="{{ latest.risk_prob }}" aria-valuemin="0" aria-valuemax="100">
-              <div class="risk-fill" id="risk-bar-fill" data-pct="{{ latest.risk_prob }}"></div>
-              <div class="risk-pin" id="risk-bar-pin"></div>
-            </div>
-            <div class="risk-scale">
-              <span>Low (0%)</span>
-              <span>Moderate (50%)</span>
-              <span>High (100%)</span>
-            </div>
-          </div>
-
-          <!-- Clear Clinical Note Box -->
-          <div class="clinical-note">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-            <div>
-              <strong>ML Risk Label:</strong> {{ latest.risk_level }}
-              &mdash; this comes from the {{ meta.best_classifier_model }} classifier and is separate from the BP reading category (<strong>{{ bp.label }}</strong>).
-              {% if a.is_measured %}
-                Measured BP entered: <span class="tabular"><strong>{{ latest.measured_systolic }} / {{ latest.measured_diastolic }} mmHg</strong></span>.
-              {% endif %}
+          <div class="field">
+            <label>BMI</label>
+            <div class="bmi-readout">
+              <strong id="bmi-value">--</strong>
+              <span>kg/m&sup2;</span>
             </div>
           </div>
         </div>
-      </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="cholesterol">Cholesterol</label>
+            <select id="cholesterol" name="cholesterol" required>
+              <option value="1">Normal</option>
+              <option value="2">Above normal</option>
+              <option value="3">Well above normal</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="gluc">Glucose</label>
+            <select id="gluc" name="gluc" required>
+              <option value="1">Normal</option>
+              <option value="2">Above normal</option>
+              <option value="3">Well above normal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="alco">Alcohol intake</label>
+          <select id="alco" name="alco" required>
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+          </select>
+        </div>
+
+        <h2 class="section-heading spaced">Measured BP (optional)</h2>
+        <p class="field-hint">Enter both readings from a BP monitor to use them for the BP type and guidance.</p>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="measured_sys">Systolic</label>
+            <div class="input-unit">
+              <input type="number" step="1" min="50" max="300" id="measured_sys" name="measured_sys" placeholder="e.g. 128" />
+              <span>mmHg</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="measured_dia">Diastolic</label>
+            <div class="input-unit">
+              <input type="number" step="1" min="30" max="200" id="measured_dia" name="measured_dia" placeholder="e.g. 82" />
+              <span>mmHg</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-block">Calculate Result</button>
+      </form>
     </div>
+  </section>
 
-    <!-- Compact Interactive Mini Sparkline / Trend Preview -->
-    <div class="card sparkline-card animate-in" style="--stagger:5;">
-      <div class="card-header" style="margin-bottom:0.4rem;">
-        <div>
-          <div class="card-title">
-            <span class="card-title-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-              </svg>
-            </span>
-            <span>BP Trend Preview</span>
-          </div>
-          <div class="card-subtitle">Hover points across last {{ chart_data|length }} records</div>
-        </div>
-        <a class="btn btn-outline btn-sm" href="{{ url_for('history') }}">Full History</a>
-      </div>
-
-      {% if chart_data %}
-        <div class="sparkline-wrap">
-          <canvas id="bpSparklineChart" class="sparkline-canvas"></canvas>
-          <div class="chart-tooltip" id="sparkline-tooltip"></div>
-        </div>
-        <div class="chart-legend">
-          <span><span class="legend-dot" style="background:var(--primary);"></span>Pred Sys</span>
-          <span><span class="legend-dot" style="background:#0284c7;"></span>Pred Dia</span>
-          <span><span class="legend-dot" style="background:#ef4444;"></span>Meas Sys</span>
-        </div>
-        <script id="bp-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+  <!-- RIGHT COLUMN: Lab Report Result -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Result Report</h2>
+      {% if latest %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('download_report', pred_id=latest.id) }}">Download PDF</a>
       {% else %}
-        <p class="card-subtitle" style="padding:2rem 0;">Submit your first check to see trend movement here.</p>
+        <span class="panel-meta">No check submitted yet</span>
+      {% endif %}
+    </div>
+
+    <div class="panel-body">
+      {% if latest %}
+        {% set a = latest.assessment %}
+        {% set bp = a.bp_type %}
+        {% set g = a.guidance %}
+
+        {# Map BP key to strict clinical status color class #}
+        {% if bp.key in ['optimal', 'normal'] %}
+          {% set status_cls = 'green' %}
+        {% elif bp.key == 'high_normal' %}
+          {% set status_cls = 'amber' %}
+        {% elif bp.key == 'low' %}
+          {% set status_cls = 'blue' %}
+        {% else %}
+          {% set status_cls = 'red' %}
+        {% endif %}
+
+        {% if a.is_emergency %}
+        <div class="alert alert-emergency" role="alert">
+          <strong>Urgent: Measured BP is 180/110 mmHg or higher</strong>
+          {{ a.emergency_text }}
+        </div>
+        {% endif %}
+
+        <!-- Primary Reading Header -->
+        <div class="report-top">
+          <div>
+            <div class="bp-reading">
+              {{ a.used_systolic }} / {{ a.used_diastolic }}<span class="bp-unit">mmHg</span>
+            </div>
+            <div class="bp-source-line">
+              Report #{{ latest.id }} &middot; {{ latest.created_at }} &middot; {{ a.source_label }}
+            </div>
+          </div>
+          <div class="bp-status-block">
+            <div class="bp-type-text status-{{ status_cls }}">{{ bp.label }}</div>
+            <div class="bp-source-line">Risk probability: {{ latest.risk_prob }}%</div>
+          </div>
+        </div>
+
+        <!-- Lab Summary Values -->
+        <table class="bp-summary-table">
+          <thead>
+            <tr>
+              <th>Predicted BP</th>
+              <th>Measured BP</th>
+              <th>BMI</th>
+              <th>Risk Label</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{{ latest.pred_systolic }} / {{ latest.pred_diastolic }} mmHg</td>
+              <td>
+                {% if a.is_measured %}
+                  {{ latest.measured_systolic }} / {{ latest.measured_diastolic }} mmHg
+                {% else %}
+                  Not entered
+                {% endif %}
+              </td>
+              <td>{{ latest.bmi }} kg/m&sup2;</td>
+              <td>{{ latest.risk_level }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Reference Range Table (current row highlighted) -->
+        <h3 class="section-heading">Reference range</h3>
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Systolic (mmHg)</th>
+              <th>Diastolic (mmHg)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="{% if bp.key == 'low' %}current-blue{% endif %}">
+              <td>Low BP</td>
+              <td>Below 90</td>
+              <td>or below 60</td>
+            </tr>
+            <tr class="{% if bp.key == 'optimal' %}current-green{% endif %}">
+              <td>Optimal</td>
+              <td>90&ndash;119</td>
+              <td>and 60&ndash;79</td>
+            </tr>
+            <tr class="{% if bp.key == 'normal' %}current-green{% endif %}">
+              <td>Normal</td>
+              <td>120&ndash;129</td>
+              <td>or 80&ndash;84</td>
+            </tr>
+            <tr class="{% if bp.key == 'high_normal' %}current-amber{% endif %}">
+              <td>High normal</td>
+              <td>130&ndash;139</td>
+              <td>or 85&ndash;89</td>
+            </tr>
+            <tr class="{% if bp.key == 'grade_1' %}current-red{% endif %}">
+              <td>Grade 1 hypertension</td>
+              <td>140&ndash;159</td>
+              <td>or 90&ndash;99</td>
+            </tr>
+            <tr class="{% if bp.key == 'grade_2' %}current-red{% endif %}">
+              <td>Grade 2 hypertension</td>
+              <td>160&ndash;179</td>
+              <td>or 100&ndash;109</td>
+            </tr>
+            <tr class="{% if bp.key == 'grade_3' %}current-red{% endif %}">
+              <td>Grade 3 hypertension</td>
+              <td>180 or higher</td>
+              <td>or 110 or higher</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Guidance -->
+        <h3 class="section-heading">Guidance</h3>
+        <table class="guidance-table">
+          <tbody>
+            <tr><th>Diet</th><td>{{ g.diet }}</td></tr>
+            <tr><th>Salt</th><td>{{ g.salt }}</td></tr>
+            <tr><th>Exercise</th><td>{{ g.exercise }}</td></tr>
+            <tr><th>Weight</th><td>{{ g.weight }}</td></tr>
+            <tr><th>Sleep</th><td>{{ g.sleep }}</td></tr>
+            <tr><th>Alcohol</th><td>{{ g.alcohol }}</td></tr>
+            <tr><th>When to recheck</th><td>{{ g.recheck }}</td></tr>
+            <tr><th>When to see a doctor</th><td>{{ g.doctor }}</td></tr>
+          </tbody>
+        </table>
+        <p class="treatment-line">{{ a.treatment_note }}</p>
+      {% else %}
+        <div class="empty-result">
+          <p>Enter patient details on the left and click <strong>Calculate Result</strong> to generate a report.</p>
+          <p style="margin-top:8px;">
+            {% if recent %}
+              Most recent record: {{ recent[0].created_at }} &mdash; {{ recent[0].pred_systolic }} / {{ recent[0].pred_diastolic }} mmHg ({{ recent[0].bp_type }}).
+              <a href="{{ url_for('history') }}">Open History</a>
+            {% else %}
+              No saved records yet.
+            {% endif %}
+          </p>
+        </div>
       {% endif %}
     </div>
   </section>
+</div>
 
-  <!-- 3. Lifestyle & Follow-Up Guidance Cards -->
-  <section class="card animate-in" style="--stagger:6;">
-    <div class="card-header">
-      <div>
-        <div class="card-title">
-          <span class="card-title-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              <path d="M9 12l2 2 4-4"></path>
-            </svg>
-          </span>
-          <span>Lifestyle &amp; Follow-Up Guidance: {{ bp.label }}</span>
-        </div>
-        <div class="card-subtitle">{{ a.source_label }}</div>
-      </div>
-    </div>
-
-    <div class="guidance-grid">
-      <div class="guidance-item"><h4>Diet</h4><p>{{ g.diet }}</p></div>
-      <div class="guidance-item"><h4>Salt</h4><p>{{ g.salt }}</p></div>
-      <div class="guidance-item"><h4>Exercise</h4><p>{{ g.exercise }}</p></div>
-      <div class="guidance-item"><h4>Weight</h4><p>{{ g.weight }}</p></div>
-      <div class="guidance-item"><h4>Sleep</h4><p>{{ g.sleep }}</p></div>
-      <div class="guidance-item"><h4>Alcohol</h4><p>{{ g.alcohol }}</p></div>
-      <div class="guidance-item"><h4>When to Recheck</h4><p>{{ g.recheck }}</p></div>
-      <div class="guidance-item"><h4>When to See a Doctor</h4><p>{{ g.doctor }}</p></div>
-    </div>
-
-    <div class="treatment-note">
-      {{ a.treatment_note }} Educational project, not medical advice.
-    </div>
-  </section>
-{% endif %}
-
-<!-- 4. Patient Input Form -->
-<section class="card animate-in" id="predict-form" style="--stagger:7;">
-  <div class="card-header">
-    <div>
-      <div class="card-title">
-        <span class="card-title-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <circle cx="12" cy="12" r="9"></circle>
-            <line x1="12" y1="8" x2="12" y2="16"></line>
-            <line x1="8" y1="12" x2="16" y2="12"></line>
-          </svg>
-        </span>
-        <span>New Blood Pressure Check</span>
-      </div>
-      <div class="card-subtitle">Enter patient details below. Existing ML models are unchanged.</div>
-    </div>
-    <span class="bmi-preview">Live BMI: <span class="tabular" id="bmi-preview-value">--</span></span>
-  </div>
-
-  <form method="POST">
-    <div class="form-section-title">Patient Details (Required for ML Prediction)</div>
-    <div class="form-grid">
-      <div class="form-group">
-        <label for="age_years">Age (years)</label>
-        <input type="number" step="0.1" min="18" max="100" id="age_years" name="age_years" value="50" required />
-      </div>
-      <div class="form-group">
-        <label for="gender">Gender</label>
-        <select id="gender" name="gender" required>
-          <option value="1">Female</option>
-          <option value="2">Male</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="height">Height (cm)</label>
-        <input type="number" step="0.1" min="120" max="220" id="height" name="height" value="165" required />
-      </div>
-      <div class="form-group">
-        <label for="weight">Weight (kg)</label>
-        <input type="number" step="0.1" min="30" max="200" id="weight" name="weight" value="72" required />
-      </div>
-      <div class="form-group">
-        <label for="cholesterol">Cholesterol</label>
-        <select id="cholesterol" name="cholesterol" required>
-          <option value="1">1 - Normal</option>
-          <option value="2">2 - Above Normal</option>
-          <option value="3">3 - Well Above Normal</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="gluc">Glucose</label>
-        <select id="gluc" name="gluc" required>
-          <option value="1">1 - Normal</option>
-          <option value="2">2 - Above Normal</option>
-          <option value="3">3 - Well Above Normal</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="alco">Alcohol Intake</label>
-        <select id="alco" name="alco" required>
-          <option value="0">No</option>
-          <option value="1">Yes</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="optional-box">
-      <div class="form-section-title" style="margin-top:0;">Optional: Measured BP (from a BP Monitor)</div>
-      <p class="card-subtitle" style="margin-bottom:0.65rem;">
-        Enter both readings to classify your BP type and guidance from your real monitor. Leave blank to show an estimated type from the ML model.
-      </p>
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="measured_sys">Measured Systolic (mmHg, optional)</label>
-          <input type="number" step="1" min="50" max="300" id="measured_sys" name="measured_sys" placeholder="e.g. 128" />
-        </div>
-        <div class="form-group">
-          <label for="measured_dia">Measured Diastolic (mmHg, optional)</label>
-          <input type="number" step="1" min="30" max="200" id="measured_dia" name="measured_dia" placeholder="e.g. 82" />
-        </div>
-      </div>
-    </div>
-
-    <button type="submit" class="btn">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-        <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-      </svg>
-      <span>Predict &amp; Show Guidance</span>
-    </button>
-  </form>
-</section>
-
-<!-- Standalone Sparkline Preview when no latest submission yet -->
-{% if not latest and chart_data %}
-<section class="card animate-in" style="--stagger:8;">
-  <div class="card-header">
-    <div>
-      <div class="card-title">
-        <span class="card-title-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
-        </span>
-        <span>BP Trend Preview</span>
-      </div>
-      <div class="card-subtitle">Hover points across last {{ chart_data|length }} saved records</div>
-    </div>
-    <a class="btn btn-outline btn-sm" href="{{ url_for('history') }}">Full History</a>
-  </div>
-  <div class="sparkline-wrap" style="height:200px;">
-    <canvas id="bpSparklineChart" class="sparkline-canvas"></canvas>
-    <div class="chart-tooltip" id="sparkline-tooltip"></div>
-  </div>
-  <div class="chart-legend">
-    <span><span class="legend-dot" style="background:var(--primary);"></span>Pred Sys</span>
-    <span><span class="legend-dot" style="background:#0284c7;"></span>Pred Dia</span>
-    <span><span class="legend-dot" style="background:#ef4444;"></span>Meas Sys (dashed)</span>
-  </div>
-  <script id="bp-chart-data" type="application/json">{{ chart_data|tojson }}</script>
-</section>
-{% endif %}
-
-<!-- 5. Recent Records Table -->
-<section class="card animate-in" style="--stagger:9;">
-  <div class="card-header">
-    <div class="card-title">Recent Records</div>
-    <a class="btn btn-outline btn-sm" href="{{ url_for('history') }}">View All History</a>
-  </div>
-  {% if recent %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Predicted BP</th>
-          <th>Measured BP</th>
-          <th>BP Type</th>
-          <th>Source</th>
-          <th>Report</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in recent %}
-        <tr>
-          <td>{{ r.created_at }}</td>
-          <td>{{ r.pred_systolic }} / {{ r.pred_diastolic }} mmHg</td>
-          <td>
-            {% if r.is_measured %}
-              {{ r.measured_systolic }} / {{ r.measured_diastolic }} mmHg
-            {% else %}
-              <span style="color:var(--muted);">&mdash;</span>
-            {% endif %}
-          </td>
-          <td>
-            <span class="bp-badge" style="background:{{ r.bp_bg }}; color:{{ r.bp_color }};">
-              {{ r.bp_type }}
-            </span>
-          </td>
-          <td>{% if r.is_measured %}Measured{% else %}Estimated{% endif %}</td>
-          <td>
-            <a class="btn btn-outline btn-sm" data-pdf-btn href="{{ url_for('download_report', pred_id=r.id) }}">
-              <span class="btn-label">PDF</span>
-            </a>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="card-subtitle">No predictions saved yet. Submit the form above to generate your first record.</p>
-  {% endif %}
-</section>
 {% endblock %}
